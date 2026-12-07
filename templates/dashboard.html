@@ -3,5 +3,57 @@
 {% block content %}
   <h1>Your dashboard</h1>
   <p>Logged in as {{ user.email }}</p>
-  <p>Monthly income: ₦{{ "{:,.2f}".format(user.monthly_income / 100) }}</p>
+
+  <h2>Income</h2>
+  <form method="post" action="{{ url_for('update_income') }}">
+    <label>Monthly income (₦)
+      <input type="number" name="monthly_income" step="0.01" min="0" required
+             value="{{ user.monthly_income | plain_naira }}">
+    </label><br>
+    <label>Pay day of the month (1 to 28)
+      <input type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
+    </label><br>
+    <button type="submit">Save income</button>
+  </form>
+
+  <h2>Your split rules</h2>
+  {% if rules %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>Name</th>
+        <th>Goes to</th>
+        <th>Rule</th>
+        <th>Amount each cycle</th>
+        <th>Actions</th>
+      </tr>
+      {% for rule, amount in rules %}
+        <tr>
+          <td>{{ rule.label }}</td>
+          <td>
+            {% if rule.destination_type == "savings" %}
+              My savings
+            {% else %}
+              Bank account ending {{ rule.account_number[-4:] }}
+            {% endif %}
+          </td>
+          <td>
+            {% if rule.split_type == "percent" %}{{ rule.value }}% of income{% else %}Fixed amount{% endif %}
+          </td>
+          <td>{{ amount | naira }}</td>
+          <td>
+            <a href="{{ url_for('edit_rule', rule_id=rule.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('delete_rule', rule_id=rule.id) }}"
+                  style="display:inline" onsubmit="return confirm('Delete this rule?')">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>You have no rules yet.</p>
+  {% endif %}
+
+  <p>Allocated: {{ allocated | naira }} | Left over: {{ remaining | naira }}</p>
+  <p><a href="{{ url_for('new_rule') }}">Add a rule</a></p>
 {% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit rule" if rule else "Add a rule" }}{% endblock %}
+{% block content %}
+  <h1>{{ "Edit rule" if rule else "Add a rule" }}</h1>
+
+  <form method="post">
+    <label>Name (for example: Mother)
+      <input type="text" name="label" maxlength="80" required value="{{ values.get('label', '') }}">
+    </label><br>
+
+    <label>Goes to
+      <select name="destination_type">
+        <option value="savings" {{ 'selected' if values.get('destination_type') == 'savings' }}>My savings</option>
+        <option value="external" {{ 'selected' if values.get('destination_type') == 'external' }}>Another person's bank account</option>
+      </select>
+    </label><br>
+
+    <label>How much
+      <select name="split_type">
+        <option value="fixed" {{ 'selected' if values.get('split_type') == 'fixed' }}>Fixed amount (₦)</option>
+        <option value="percent" {{ 'selected' if values.get('split_type') == 'percent' }}>Percent of income (%)</option>
+      </select>
+    </label><br>
+
+    <label>Amount (naira if fixed, whole number if percent)
+      <input type="number" name="value" step="0.01" min="0" required value="{{ values.get('value', '') }}">
+    </label><br>
+
+    <p>Only fill these two when the money goes to another person's bank account:</p>
+    <label>Bank code (example: 058)
+      <input type="text" name="bank_code" value="{{ values.get('bank_code', '') }}">
+    </label><br>
+    <label>Account number (10 digits)
+      <input type="text" name="account_number" maxlength="10" value="{{ values.get('account_number', '') }}">
+    </label><br>
+
+    <button type="submit">{{ "Save changes" if rule else "Add rule" }}</button>
+    <a href="{{ url_for('dashboard') }}">Cancel</a>
+  </form>
+{% endblock %}
