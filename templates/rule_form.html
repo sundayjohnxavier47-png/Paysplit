@@ -35,6 +35,6 @@
     </label><br>
 
     <button type="submit">{{ "Save changes" if rule else "Add rule" }}</button>
-    <a href="{{ url_for('dashboard') }}">Cancel</a>
+    <a href="{{ url_for('dashboard.index') }}">Cancel</a>
   </form>
 {% endblock %}

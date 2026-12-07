@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+  <h1>Split history</h1>
+  {% if entries %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>Date (UTC)</th>
+        <th>Cycle</th>
+        <th>Name</th>
+        <th>Sent to</th>
+        <th>Amount</th>
+        <th>Status</th>
+      </tr>
+      {% for entry in entries %}
+        <tr>
+          <td>{{ entry.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+          <td>{{ entry.cycle }}</td>
+          <td>{{ entry.label }}</td>
+          <td>
+            {% if entry.destination_type == "savings" %}
+              My savings
+            {% else %}
+              Bank account ending {{ entry.account_last4 }}
+            {% endif %}
+          </td>
+          <td>{{ entry.amount | naira }}</td>
+          <td>{{ entry.status }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+    <p>Total moved: {{ total | naira }}</p>
+  {% else %}
+    <p>No payments yet. Go to the dashboard and click "Run split now".</p>
+  {% endif %}
+  <p><a href="{{ url_for('dashboard.index') }}">Back to dashboard</a></p>
+{% endblock %}

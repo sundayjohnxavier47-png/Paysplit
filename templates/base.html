@@ -7,13 +7,14 @@
   <nav>
     <a href="{{ url_for('home') }}">PaySplit</a>
     {% if session.get("user_id") %}
-      <a href="{{ url_for('dashboard') }}">Dashboard</a>
-      <form method="post" action="{{ url_for('logout') }}" style="display:inline">
+      <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+      <a href="{{ url_for('dashboard.history') }}">History</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline">
         <button type="submit">Log out</button>
       </form>
     {% else %}
-      <a href="{{ url_for('login') }}">Log in</a>
-      <a href="{{ url_for('register') }}">Sign up</a>
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+      <a href="{{ url_for('auth.register') }}">Sign up</a>
     {% endif %}
   </nav>
 

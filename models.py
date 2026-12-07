@@ -27,13 +27,19 @@ class Rule(db.Model):
     value = db.Column(db.Integer, nullable=False)  # kobo if fixed, whole percent if percent
     bank_code = db.Column(db.String(20))  # only for external recipients
     account_number = db.Column(db.String(20))  # only for external recipients
+    # when a rule is deleted, its history stays and the link here is just emptied
+    entries = db.relationship("LedgerEntry", backref="rule")
 
 
 class LedgerEntry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    rule_id = db.Column(db.Integer, db.ForeignKey("rule.id"), nullable=False)
+    rule_id = db.Column(db.Integer, db.ForeignKey("rule.id"))  # empty if the rule was deleted later
     cycle = db.Column(db.String(7), nullable=False)  # e.g. "2026-12"
+    # copies of the rule's details at payment time, so history stays correct after edits or deletes
+    label = db.Column(db.String(80), nullable=False)
+    destination_type = db.Column(db.String(20), nullable=False)
+    account_last4 = db.Column(db.String(4))
     amount = db.Column(db.Integer, nullable=False)  # kobo
     status = db.Column(db.String(20), nullable=False, default="completed")
     created_at = db.Column(db.DateTime, default=utcnow)
