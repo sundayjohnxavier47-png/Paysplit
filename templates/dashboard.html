@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <h1>Your dashboard</h1>
+  <p>Logged in as {{ user.email }}</p>
+  <p>Monthly income: ₦{{ "{:,.2f}".format(user.monthly_income / 100) }}</p>
+{% endblock %}
