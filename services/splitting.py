@@ -1,9 +1,11 @@
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from models import db, LedgerEntry
+from services import payments
 from services.money import naira, plain_naira, parse_decimal
 
 
@@ -91,43 +93,83 @@ def current_cycle():
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
-# applies every rule once for the given cycle; returns (payments_made, total_kobo_moved)
+# actually moves one payment and says how it ended: (status, note)
+def settle(rule, entry):
+    if rule.destination_type == "savings":
+        return "completed", None
+    try:
+        return payments.send_transfer(rule, entry.amount, entry.provider_reference)
+    except payments.PaymentError as exc:
+        return "failed", str(exc)[:200]
+    except payments.PaymentUnknown as exc:
+        # we can't tell if the money moved, so it stays pending and is never auto-retried
+        return "pending", str(exc)[:200]
+
+
+# applies every rule once for the given cycle
+# returns (payments_completed, kobo_moved, payments_with_problems)
 def run_split(user, cycle):
-    # rules already paid in this cycle are skipped, so running twice never pays twice
-    paid_rule_ids = {
-        entry.rule_id
+    existing = {
+        entry.rule_id: entry
         for entry in LedgerEntry.query.filter_by(user_id=user.id, cycle=cycle)
         if entry.rule_id is not None
     }
 
     made = 0
     moved = 0
-    for rule in user.rules:
-        if rule.id in paid_rule_ids:
-            continue
-        amount = rule_amount(rule, user.monthly_income)
-        if amount <= 0:
-            continue
-        db.session.add(LedgerEntry(
-            user_id=user.id,
-            rule_id=rule.id,
-            cycle=cycle,
-            label=rule.label,
-            destination_type=rule.destination_type,
-            account_last4=rule.account_number[-4:] if rule.account_number else None,
-            amount=amount,
-            status="completed",
-        ))
-        made += 1
-        moved += amount
+    problems = 0
 
-    try:
+    for rule in user.rules:
+        entry = existing.get(rule.id)
+
+        # completed = done; pending = outcome unknown, so we never pay it again automatically
+        if entry is not None and entry.status in ("completed", "pending"):
+            continue
+
+        if entry is None:
+            amount = rule_amount(rule, user.monthly_income)
+            if amount <= 0:
+                continue
+            entry = LedgerEntry(
+                user_id=user.id,
+                rule_id=rule.id,
+                cycle=cycle,
+                label=rule.label,
+                destination_type=rule.destination_type,
+                account_last4=rule.account_number[-4:] if rule.account_number else None,
+                amount=amount,
+                status="pending",
+                provider_reference=(
+                    "paysplit-" + uuid.uuid4().hex[:20]
+                    if rule.destination_type == "external"
+                    else None
+                ),
+            )
+            db.session.add(entry)
+        else:
+            # a failed payment from earlier: try again with the same reference
+            entry.status = "pending"
+            entry.note = None
+
+        # the intention is saved BEFORE any money moves, so a crash can never cause a double payment
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            continue
+
+        status, note = settle(rule, entry)
+        entry.status = status
+        entry.note = note
         db.session.commit()
-    except IntegrityError:
-        # the database's own unique rule caught a duplicate, so nothing is saved
-        db.session.rollback()
-        return 0, 0
-    return made, moved
+
+        if status == "completed":
+            made += 1
+            moved += entry.amount
+        else:
+            problems += 1
+
+    return made, moved, problems
 
 
 # total kobo this user has moved into savings so far

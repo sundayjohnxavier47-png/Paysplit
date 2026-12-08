@@ -11,8 +11,8 @@ _lock = threading.Lock()
 _scheduler = None
 
 
-# pays every user whose pay day has arrived and who hasn't been paid this month yet
-# returns a list of (email, payments_made, kobo_moved) for the users who were paid
+# pays every user whose pay day has arrived and who hasn't been fully paid this month yet
+# returns a list of (email, payments_made, kobo_moved, problems) for users where something happened
 def run_due_splits():
     now = datetime.now(timezone.utc)
     cycle = now.strftime("%Y-%m")
@@ -22,14 +22,14 @@ def run_due_splits():
         if not user.rules or now.day < user.pay_day:
             continue
         try:
-            made, moved = run_split(user, cycle)
+            made, moved, problems = run_split(user, cycle)
         except Exception:
             # one user's failure must never stop everyone else from being paid
             db.session.rollback()
             current_app.logger.exception("Split failed for user %s", user.id)
             continue
-        if made:
-            results.append((user.email, made, moved))
+        if made or problems:
+            results.append((user.email, made, moved, problems))
     return results
 
 

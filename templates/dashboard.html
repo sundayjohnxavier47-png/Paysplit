@@ -1,69 +1,116 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-  <h1>Your dashboard</h1>
-  <p>Logged in as {{ user.email }}</p>
+  <div class="page-head">
+    <div>
+      <h1>Your dashboard</h1>
+      <p class="muted">Signed in as {{ user.email }}</p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('dashboard.new_rule') }}">+ Add a rule</a>
+  </div>
 
-  <h2>Income</h2>
-  <form method="post" action="{{ url_for('dashboard.update_income') }}">
-    <label>Monthly income (₦)
-      <input type="number" name="monthly_income" step="0.01" min="0" required
-             value="{{ user.monthly_income | plain_naira }}">
-    </label><br>
-    <label>Pay day of the month (1 to 28)
-      <input type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
-    </label><br>
-    <button type="submit">Save income</button>
-  </form>
+  <div class="grid grid-4">
+    <div class="card stat">
+      <div class="label">Monthly income</div>
+      <div class="value">{{ user.monthly_income | naira }}</div>
+    </div>
+    <div class="card stat">
+      <div class="label">Allocated</div>
+      <div class="value">{{ allocated | naira }}</div>
+    </div>
+    <div class="card stat primary">
+      <div class="label">Left over</div>
+      <div class="value">{{ remaining | naira }}</div>
+    </div>
+    <div class="card stat">
+      <div class="label">Saved so far</div>
+      <div class="value">{{ saved | naira }}</div>
+    </div>
+  </div>
 
-  <h2>Your split rules</h2>
-  {% if rules %}
-    <table border="1" cellpadding="6">
-      <tr>
-        <th>Name</th>
-        <th>Goes to</th>
-        <th>Rule</th>
-        <th>Amount each cycle</th>
-        <th>Actions</th>
-      </tr>
-      {% for rule, amount in rules %}
-        <tr>
-          <td>{{ rule.label }}</td>
-          <td>
-            {% if rule.destination_type == "savings" %}
-              My savings
-            {% else %}
-              Bank account ending {{ rule.account_number[-4:] }}
-            {% endif %}
-          </td>
-          <td>
-            {% if rule.split_type == "percent" %}{{ rule.value }}% of income{% else %}Fixed amount{% endif %}
-          </td>
-          <td>{{ amount | naira }}</td>
-          <td>
-            <a href="{{ url_for('dashboard.edit_rule', rule_id=rule.id) }}">Edit</a>
-            <form method="post" action="{{ url_for('dashboard.delete_rule', rule_id=rule.id) }}"
-                  style="display:inline" onsubmit="return confirm('Delete this rule?')">
-              <button type="submit">Delete</button>
-            </form>
-          </td>
-        </tr>
-      {% endfor %}
-    </table>
-  {% else %}
-    <p>You have no rules yet.</p>
-  {% endif %}
+  {% set used = (allocated * 100 // user.monthly_income) if user.monthly_income else 0 %}
+  <div class="card">
+    <div class="row between">
+      <h2>How your income is split</h2>
+      <span class="muted">{{ used }}% allocated</span>
+    </div>
+    <div class="bar"><span style="width: {{ [used, 100] | min }}%"></span></div>
+  </div>
 
-  <p>Allocated: {{ allocated | naira }} | Left over: {{ remaining | naira }}</p>
-  <p><a href="{{ url_for('dashboard.new_rule') }}">Add a rule</a></p>
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Income and pay day</h2>
+      <form method="post" action="{{ url_for('dashboard.update_income') }}">
+        <div class="field">
+          <label for="monthly_income">Monthly income (₦)</label>
+          <input id="monthly_income" type="number" name="monthly_income" step="0.01" min="0" required
+                 value="{{ user.monthly_income | plain_naira }}">
+        </div>
+        <div class="field">
+          <label for="pay_day">Pay day of the month</label>
+          <input id="pay_day" type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
+          <div class="hint">Between 1 and 28, so it exists in every month.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save income</button>
+      </form>
+    </div>
 
-  <h2>Run the split</h2>
-  <p>Cycle: {{ cycle }}. This stands in for your salary arriving: it applies every rule once for this month.</p>
-  <form method="post" action="{{ url_for('dashboard.run_split_now') }}">
-    <button type="submit">Run split now</button>
-  </form>
+    <div class="card">
+      <h2>Run the split</h2>
+      <p class="muted">
+        Cycle {{ cycle }}. PaySplit runs this automatically on your pay day. This button stands in for
+        your salary arriving, so you can see it work right now. It is safe to press twice: nothing is paid twice.
+      </p>
+      <form method="post" action="{{ url_for('dashboard.run_split_now') }}">
+        <button type="submit" class="btn btn-primary">Run split now</button>
+      </form>
+    </div>
+  </div>
 
-  <h2>Savings</h2>
-  <p>Total moved into savings so far: {{ saved | naira }}</p>
-  <p><a href="{{ url_for('dashboard.history') }}">View full history</a></p>
+  <div class="card">
+    <h2>Your split rules</h2>
+    {% if rules %}
+      <div class="table-wrap">
+        <table class="data">
+          <tr>
+            <th>Name</th>
+            <th>Goes to</th>
+            <th>Rule</th>
+            <th class="num">Each cycle</th>
+            <th>Actions</th>
+          </tr>
+          {% for rule, amount in rules %}
+            <tr>
+              <td><strong>{{ rule.label }}</strong></td>
+              <td>
+                {% if rule.destination_type == "savings" %}
+                  <span class="badge badge-savings">My savings</span>
+                {% else %}
+                  <span class="badge badge-external">Bank ••••{{ rule.account_number[-4:] }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if rule.split_type == "percent" %}{{ rule.value }}% of income{% else %}Fixed amount{% endif %}
+              </td>
+              <td class="num">{{ amount | naira }}</td>
+              <td>
+                <div class="actions">
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.edit_rule', rule_id=rule.id) }}">Edit</a>
+                  <form class="inline-form" method="post" action="{{ url_for('dashboard.delete_rule', rule_id=rule.id) }}"
+                        onsubmit="return confirm('Delete this rule?')">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>You have no rules yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('dashboard.new_rule') }}">Add your first rule</a>
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}

@@ -1,10 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-  <h1>Log in</h1>
-  <form method="post">
-    <label>Email <input type="email" name="email" required></label><br>
-    <label>Password <input type="password" name="password" required></label><br>
-    <button type="submit">Log in</button>
-  </form>
+  <div class="card auth-card">
+    <h1>Welcome back</h1>
+    <p class="muted">Log in to manage your split rules.</p>
+    <form method="post">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Log in</button>
+    </form>
+    <p class="muted" style="margin-top:1rem">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  </div>
 {% endblock %}

@@ -88,8 +88,15 @@ def edit_rule(rule_id):
         if error:
             flash(error)
         else:
+            bank_changed = (
+                data["bank_code"] != rule.bank_code
+                or data["account_number"] != rule.account_number
+            )
             for key, val in data.items():
                 setattr(rule, key, val)
+            if bank_changed:
+                # new bank details need a fresh Paystack recipient
+                rule.recipient_code = None
             db.session.commit()
             flash("Rule updated.")
             return redirect(url_for("dashboard.index"))
@@ -120,11 +127,14 @@ def run_split_now():
         flash("Set your income and add at least one rule first.")
         return redirect(url_for("dashboard.index"))
 
-    made, moved = run_split(user, cycle)
-    if made == 0:
+    made, moved, problems = run_split(user, cycle)
+    if made == 0 and problems == 0:
         flash("Nothing to pay: the split for {} has already run.".format(cycle))
     else:
-        flash("Split complete for {}: {} payments totalling {}.".format(cycle, made, naira(moved)))
+        message = "Split for {}: {} payments completed, totalling {}.".format(cycle, made, naira(moved))
+        if problems:
+            message += " {} payment(s) did not complete. See History for details.".format(problems)
+        flash(message)
     return redirect(url_for("dashboard.index"))
 
 
@@ -137,4 +147,5 @@ def history():
         .order_by(LedgerEntry.created_at.desc(), LedgerEntry.id.desc())
         .all()
     )
-    return render_template("history.html", entries=entries, total=sum(e.amount for e in entries))
+    completed_total = sum(e.amount for e in entries if e.status == "completed")
+    return render_template("history.html", entries=entries, total=completed_total)
