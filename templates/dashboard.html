@@ -41,6 +41,7 @@
     <div class="card">
       <h2>Income and pay day</h2>
       <form method="post" action="{{ url_for('dashboard.update_income') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
           <label for="monthly_income">Monthly income (₦)</label>
           <input id="monthly_income" type="number" name="monthly_income" step="0.01" min="0" required
@@ -58,10 +59,16 @@
     <div class="card">
       <h2>Run the split</h2>
       <p class="muted">
-        Cycle {{ cycle }}. PaySplit runs this automatically on your pay day. This button stands in for
-        your salary arriving, so you can see it work right now. It is safe to press twice: nothing is paid twice.
+        Cycle {{ cycle }}. On your pay day PaySplit runs this by itself, following the rules you saved.
+        To run it by hand, confirm it is you with your password. This stands in for your salary arriving.
+        It is safe to press twice: nothing is paid twice.
       </p>
       <form method="post" action="{{ url_for('dashboard.run_split_now') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="split_password">Your password</label>
+          <input id="split_password" type="password" name="password" required autocomplete="current-password">
+        </div>
         <button type="submit" class="btn btn-primary">Run split now</button>
       </form>
     </div>
@@ -98,6 +105,7 @@
                   <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.edit_rule', rule_id=rule.id) }}">Edit</a>
                   <form class="inline-form" method="post" action="{{ url_for('dashboard.delete_rule', rule_id=rule.id) }}"
                         onsubmit="return confirm('Delete this rule?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                   </form>
                 </div>

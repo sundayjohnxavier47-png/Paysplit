@@ -5,6 +5,7 @@
     <h1>Create your account</h1>
     <p class="muted">It takes a minute. No card needed.</p>
     <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label for="email">Email</label>
         <input id="email" type="email" name="email" required autofocus>

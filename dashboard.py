@@ -1,4 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
+from werkzeug.security import check_password_hash
 
 from auth import login_required, current_user
 from models import db, Rule, LedgerEntry
@@ -117,11 +118,17 @@ def delete_rule(rule_id):
     return redirect(url_for("dashboard.index"))
 
 
-# stands in for "salary arrived": applies every rule for the current month
+# stands in for "salary arrived": applies every rule for the current month,
+# but only after the user proves it is really them by typing their password again
 @bp.route("/split", methods=["POST"])
 @login_required
 def run_split_now():
     user = current_user()
+
+    if not check_password_hash(user.password_hash, request.form.get("password", "")):
+        flash("Wrong password. Nothing was paid.")
+        return redirect(url_for("dashboard.index"))
+
     cycle = current_cycle()
     if user.monthly_income <= 0 or not user.rules:
         flash("Set your income and add at least one rule first.")

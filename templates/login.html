@@ -5,6 +5,7 @@
     <h1>Welcome back</h1>
     <p class="muted">Log in to manage your split rules.</p>
     <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label for="email">Email</label>
         <input id="email" type="email" name="email" required autofocus>

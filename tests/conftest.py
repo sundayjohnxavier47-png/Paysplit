@@ -19,6 +19,8 @@ from models import db, User, Rule
 def app():
     app = create_app()
     app.config["TESTING"] = True
+    # most tests post forms without a token; one dedicated test switches this back on
+    app.config["WTF_CSRF_ENABLED"] = False
     with app.app_context():
         yield app
         db.session.remove()
