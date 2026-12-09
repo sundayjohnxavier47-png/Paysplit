@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Home{% endblock %} | PaySplit</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>💸</text></svg>">
+  <script>
+    // runs before the page is drawn so there is no white flash: uses your saved choice,
+    // otherwise whatever your computer is set to
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('theme'); } catch (e) {}
+      if (!theme) {
+        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -22,6 +34,7 @@
           <a href="{{ url_for('auth.login') }}">Log in</a>
           <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Sign up</a>
         {% endif %}
+        <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm" aria-label="Switch between light and dark mode">Dark</button>
       </nav>
     </div>
   </header>
@@ -43,5 +56,26 @@
   <footer class="footer">
     PaySplit · Built with Flask · Payments run in Paystack test mode, so no real money moves.
   </footer>
+
+  <script>
+    // the toggle button: flips the theme, remembers it, and updates its own label
+    (function () {
+      var button = document.getElementById('theme-toggle');
+      var root = document.documentElement;
+
+      function updateLabel() {
+        button.textContent = root.getAttribute('data-theme') === 'dark' ? '☀ Light' : '☾ Dark';
+      }
+
+      button.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('theme', next); } catch (e) {}
+        updateLabel();
+      });
+
+      updateLabel();
+    })();
+  </script>
 </body>
 </html>
