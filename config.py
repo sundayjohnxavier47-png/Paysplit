@@ -8,9 +8,11 @@ load_dotenv()
 
 def _database_url():
     url = os.environ.get("DATABASE_URL", "sqlite:///paysplit.db")
-    # some hosts still hand out the old "postgres://" prefix, which SQLAlchemy no longer accepts
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    # hosts hand out "postgres://" or "postgresql://", but the driver we installed is psycopg2,
+    # so we name it explicitly (newer SQLAlchemy would otherwise look for psycopg 3 and crash)
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
     return url
 
 
