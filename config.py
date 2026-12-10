@@ -26,7 +26,10 @@ class Config:
     SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "1") == "1"
     # test key while building; swapped for a live key only after Paystack approves the business
     PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
-    # secret that lets the daily GitHub job trigger payments; empty means that URL is switched off
+    # "paystack" sends real Paystack transfers; "simulate" records bank payments as simulated
+    # (used while the Paystack account is a starter business that is not allowed to send payouts)
+    PAYMENT_MODE = os.environ.get("PAYMENT_MODE", "paystack")
+    # secret that lets the daily job trigger payments; empty means that URL is switched off
     CRON_TOKEN = os.environ.get("CRON_TOKEN", "")
 
     # login cookie hardening: hidden from JavaScript, not sent on cross-site POSTs,

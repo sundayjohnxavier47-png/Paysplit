@@ -63,6 +63,10 @@ def ensure_recipient(rule):
 
 # sends the money; returns ("completed" or "pending", note)
 def send_transfer(rule, amount_kobo, reference):
+    # simulation mode: nothing is sent anywhere, and the history says so in plain words
+    if current_app.config.get("PAYMENT_MODE") == "simulate":
+        return "completed", "Simulated: no real transfer was made."
+
     recipient = ensure_recipient(rule)
     data = _call("POST", "/transfer", {
         "source": "balance",
