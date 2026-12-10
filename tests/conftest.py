@@ -5,6 +5,7 @@ import os
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["SCHEDULER_ENABLED"] = "0"
 os.environ["PAYSTACK_SECRET_KEY"] = "sk_test_fake"
+os.environ["PAYMENT_MODE"] = "paystack"  # tests choose their own mode, whatever is in .env
 os.environ["SECRET_KEY"] = "test-secret"
 os.environ["CRON_TOKEN"] = "test-cron-token"
 
@@ -19,7 +20,7 @@ from models import db, User, Rule
 def app():
     app = create_app()
     app.config["TESTING"] = True
-    # most tests post forms without a token; one dedicated test switches this back on
+    # most tests post forms without a token; the security tests switch this back on
     app.config["WTF_CSRF_ENABLED"] = False
     with app.app_context():
         yield app
