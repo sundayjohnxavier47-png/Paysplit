@@ -216,6 +216,21 @@ def record_transfer_failure(user_id, amount, reference, description):
     )
 
 
+def record_transfer_reversal(user_id, amount, reference, description):
+    """A successful transfer came back after the bank reversed it.
+
+    The payout expense is undone and the money returns to the collection
+    account, so the books stop claiming the beneficiary was paid.
+    """
+    return post(
+        user_id, "transfer_reversal", reference, description,
+        [
+            (collection_account(user_id), DEBIT, amount),
+            (beneficiary_payout_account(user_id), CREDIT, amount),
+        ],
+    )
+
+
 def record_provider_fee(user_id, amount, reference, description):
     return post(
         user_id, "provider_fee", reference, description,

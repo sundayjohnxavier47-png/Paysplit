@@ -203,6 +203,7 @@ table.data tr:last-child td { border-bottom: none; }
 .badge-external { background: var(--blue-soft); color: var(--blue); }
 .badge-pending, .badge-retrying, .badge-running, .badge-in_review { background: var(--warn-soft); color: var(--warn); }
 .badge-failed, .badge-rejected { background: var(--danger-soft); color: var(--danger); }
+.badge-reversed { background: var(--warn-soft); color: var(--warn); }
 .badge-paused, .badge-skipped { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }
 code { font-size: .875em; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .1rem .35rem; }

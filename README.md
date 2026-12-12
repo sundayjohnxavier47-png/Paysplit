@@ -7,7 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 135 automated tests pass
+- **Status:** all 149 automated tests pass
 - **Money:** test/sandbox only. No real money moves.
 
 ## What is real, and what is sandbox
@@ -26,7 +26,8 @@ providers exist only inside `tests/`.
 
 ```
 app.py                  app factory, CSRF, security headers, scheduler, CLI
-auth.py                 sign-up, login, email verification, password reset
+auth.py                 sign-up, login, email verification, password reset,
+                        settings (plan, profile, password change)
 dashboard.py            dashboard, manual split, history, receipts, exports
 setup.py                wallets, beneficiaries, rules
 kyc.py                  Dojah KYC and HePaid collection account
@@ -171,7 +172,7 @@ Names only; no values belong in this README.
 python -m pytest -q
 ```
 
-135 tests cover allocation, ledger balance and immutability, idempotency,
+149 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
 export and reconciliation.
@@ -212,8 +213,9 @@ These are deliberate cuts for the deadline:
 - No full admin console; reconciliation is a CLI command and a token-protected
   URL.
 - No MFA or OpenAPI document.
-- The Figma was not available, so the UI is functional rather than
-  pixel-matched.
+- The UI is functional and follows the same information architecture as the
+  provided Figma, but it is not a pixel-for-pixel match (the Figma file is
+  private and needed an authenticated session).
 - Render's free web service sleeps when idle; the hourly scheduler pauses and
   catches up on wake. The daily GitHub Action helps.
 - The split is one run per user per month. Extra pay-ins in the same month stay
@@ -221,6 +223,9 @@ These are deliberate cuts for the deadline:
 - Provider fees are recorded when the provider reports them on a terminal
   transfer; they are not reserved before a transfer.
 - Dojah KYC is synchronous. The app does not use a Dojah hosted-flow webhook.
+- A `transfer.reversed` event is recorded and undone in the ledger, but the
+  same cycle is not paid again automatically; a reversal is resolved by the
+  user or the next cycle, so a returned payment can never be paid twice.
 - The sandbox pay-in must be triggered from the HePaid console or a real
   sandbox bank transfer; HePaid does not document a public "simulate credit"
   endpoint.

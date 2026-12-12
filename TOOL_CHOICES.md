@@ -102,13 +102,14 @@ The brief allowed these cuts, and they are listed in the README under "Known lim
 - PDF statements (HTML receipts and CSV statements are included instead).
 - A full admin console (reconciliation is a CLI command and a token-protected URL).
 - MFA and an OpenAPI document.
-- Pixel-for-pixel matching to the Figma, which was not shared.
+- Pixel-for-pixel matching to the Figma, which is a private file that needed an authenticated session to open.
 - A Dojah hosted-flow webhook; KYC uses the synchronous sandbox endpoints.
 
 ## Decisions I would revisit with more time
 
 - Add database migrations (Alembic) instead of recreating the database.
-- Add MFA and idle-session timeout.
+- Add MFA and an idle-session timeout.
+- Add a self-serve account-deletion flow (blocked by the append-only ledger rule).
 - Add a full admin console for reconciliation and provider health.
 - Add PDF statements in addition to CSV.
 - Move webhook processing to a queue/worker so slow provider calls happen after the 2xx response.

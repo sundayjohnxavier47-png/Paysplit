@@ -94,6 +94,9 @@ def execute_split(
             # Crashed before the provider was called: safe to try again.
             candidates.append(rule)
             overrides[rule.id] = item.amount
+        # `reversed` rows are deliberately NOT candidates: the transfer was
+        # paid, then returned. Retrying the same cycle could pay twice, so a
+        # reversal is resolved by the user (or the next cycle), never silently.
 
     allocations, _remainder = allocate(
         candidates, base, ledger.collection_balance(user.id), overrides
@@ -261,7 +264,13 @@ def _settle_wallet(user, run, item):
 
 def apply_transfer_status(user, item, status, failure_reason=None, fee=0):
     """Apply a provider outcome to a disbursement and the ledger, once."""
-    if item.status in ("success", "failed"):
+    # A reversal is a movement of its own: the money left, then came back.
+    # Handle it before the "already final" guard so it is never swallowed.
+    if status == "reversed":
+        _apply_reversal(user, item, failure_reason)
+        return
+
+    if item.status in ("success", "failed", "reversed"):
         return
 
     run = item.split_run
@@ -322,6 +331,48 @@ def apply_transfer_status(user, item, status, failure_reason=None, fee=0):
         )
 
 
+def _apply_reversal(user, item, failure_reason=None):
+    """Undo a previously successful transfer that the bank sent back.
+
+    Only a `success` row can be reversed: a row that never moved money has
+    nothing to undo. The reversal posts once; a repeat webhook is a no-op.
+    """
+    if item.status == "reversed":
+        return
+    if item.status != "success":
+        # Never paid, so there is nothing to reverse. Leave the row alone.
+        return
+
+    run = item.split_run
+    attempt = item.attempts or 1
+    reason = (failure_reason or "")[:300] or None
+
+    ledger.record_transfer_reversal(
+        user.id,
+        item.amount,
+        _ref(run, item, "reversal", attempt),
+        "Transfer reversed: {} to {}".format(naira(item.amount), item.destination_name),
+    )
+    item.status = "reversed"
+    item.failure_reason = reason or "The receiving bank returned the money."
+    db.session.commit()
+
+    if run is not None:
+        _finish_run(run)
+
+    notify(
+        item.user,
+        "transfer_reversed",
+        "Transfer reversed",
+        "{} to {} came back and was returned to your collection account. {}".format(
+            naira(item.amount), item.destination_name, reason or ""
+        ).strip(),
+        link="/history",
+        email=True,
+        dedupe_key="transfer:{}:reversed".format(item.id),
+    )
+
+
 def _notify_split(user, summary):
     run = summary.run
     if run.status == "completed":
@@ -378,6 +429,10 @@ def _finish_run(run):
     elif any(status == "failed" for status in statuses):
         run.status = "failed" if "success" not in statuses else "partial"
         run.completed_at = utcnow()
+    elif any(status == "reversed" for status in statuses):
+        # A payment that came back leaves the cycle needing attention.
+        run.status = "partial"
+        run.completed_at = utcnow()
     elif any(outcome in ("partial", "skipped") for outcome in outcomes):
         run.status = "partial"
         run.completed_at = utcnow()
@@ -393,7 +448,9 @@ def _summary(run, already_ran=False):
         run=run,
         paid=sum(1 for item in items if item.status == "success"),
         moved=sum(item.amount for item in items if item.status == "success"),
-        problems=sum(1 for item in items if item.status in ("failed", "pending", "retrying")),
+        problems=sum(
+            1 for item in items if item.status in ("failed", "pending", "retrying", "reversed")
+        ),
         skipped=sum(1 for item in items if item.status == "skipped"),
         partial=sum(1 for item in items if item.outcome == "partial"),
         already_ran=already_ran,

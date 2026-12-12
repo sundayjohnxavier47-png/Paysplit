@@ -34,6 +34,7 @@
             Notifications
             {% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}
           </a>
+          <a href="{{ url_for('auth.settings') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('auth.settings') or request.endpoint in ('auth.update_profile', 'auth.change_password') }}">Settings</a>
           <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
@@ -85,5 +86,6 @@
       updateLabel();
     })();
   </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

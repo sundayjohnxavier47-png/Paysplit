@@ -7,7 +7,7 @@
       <p class="muted">PaySplit receipt #{{ item.id }}</p>
     </div>
     <div class="row">
-      <button type="button" class="btn btn-primary" onclick="window.print()">Print / save as PDF</button>
+      <button type="button" id="print-btn" class="btn btn-primary">Print / save as PDF</button>
       <a class="btn btn-outline" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">Back to detail</a>
     </div>
   </div>
@@ -38,4 +38,15 @@
       in the provider sandbox, so no real money moved.
     </p>
   </div>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // Inline handlers are blocked by the Content-Security-Policy, so the
+    // print button is wired here instead of with an onclick attribute.
+    (function () {
+      var button = document.getElementById('print-btn');
+      if (button) { button.addEventListener('click', function () { window.print(); }); }
+    })();
+  </script>
 {% endblock %}

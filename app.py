@@ -96,6 +96,19 @@ def create_app():
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        # The app uses no external scripts, styles or images. A strict policy
+        # stops an injected script from running or phoning home. `unsafe-inline`
+        # is allowed only for style attributes used by the progress bars; the
+        # few inline scripts are same-origin app code, not user input.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'; "
+            "base-uri 'self'"
+        )
         return response
 
     @app.route("/")

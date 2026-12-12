@@ -167,7 +167,7 @@ def test_provider_statuses_are_normalised():
     assert normalise_transfer_status("Processing") == "pending"
     assert normalise_transfer_status("Succeeded") == "success"
     assert normalise_transfer_status("Failed") == "failed"
-    assert normalise_transfer_status("Reversed") == "failed"
+    assert normalise_transfer_status("Reversed") == "reversed"
     assert normalise_account_status("Active") == "active"
     assert normalise_account_status("Pending") == "pending"
     assert normalise_account_status("Deallocated") == "failed"

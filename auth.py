@@ -1,4 +1,5 @@
 from functools import wraps
+import re
 
 from flask import (
     Blueprint,
@@ -18,6 +19,22 @@ from services.mailer import MailNotConfigured
 from services.notifications import notify
 
 bp = Blueprint("auth", __name__)
+
+# Deliberately simple: one @, a dot in the domain, no spaces. The email is also
+# clamped to the column width. Full RFC validation is not the goal; a bad
+# address left unvalidated here would only make a bounce later.
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _valid_email(value):
+    return bool(value) and len(value) <= 120 and EMAIL_PATTERN.match(value) is not None
+
+
+def _start_session(user):
+    """Create a fresh, time-limited login session."""
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user.id
 
 # Pages an unverified user is still allowed to open.
 ALLOWED_UNVERIFIED = {
@@ -111,6 +128,8 @@ def register():
 
         if not full_name:
             flash("Enter your full name.")
+        elif not _valid_email(email):
+            flash("Enter a valid email address.")
         elif len(password) < 8:
             flash("Password must be at least 8 characters.")
         elif User.query.filter_by(email=email).first():
@@ -126,8 +145,7 @@ def register():
             audit.log(user, "account_created", detail="email sign-up")
 
             sent = _send_verification(user)
-            session.clear()
-            session["user_id"] = user.id
+            _start_session(user)
             if sent:
                 flash("Account created. Check your email for the verification link.")
             else:
@@ -149,8 +167,7 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter_by(email=email).first()
         if user and check_password_hash(user.password_hash, password):
-            session.clear()
-            session["user_id"] = user.id
+            _start_session(user)
             audit.log(user, "login", detail="password login")
             notify(
                 user,
@@ -248,6 +265,77 @@ def forgot_password():
         flash("If that email is registered, a password reset link has been sent.")
         return redirect(url_for("auth.login"))
     return render_template("forgot_password.html")
+
+
+@bp.route("/settings")
+@login_required
+def settings():
+    user = current_user()
+    from services import ledger
+
+    return render_template(
+        "settings.html",
+        user=user,
+        kyc=user.kyc,
+        account=user.collection_account,
+        collection=ledger.collection_balance(user.id),
+        wallet_count=len(user.wallets),
+        rule_count=len(user.rules),
+        beneficiary_count=len(user.beneficiaries),
+    )
+
+
+@bp.route("/settings/profile", methods=["POST"])
+@login_required
+def update_profile():
+    user = current_user()
+    full_name = request.form.get("full_name", "").strip()
+    if not full_name:
+        flash("Enter your full name.")
+        return redirect(url_for("auth.settings"))
+    if len(full_name) > 120:
+        flash("Your name is too long (120 characters at most).")
+        return redirect(url_for("auth.settings"))
+
+    user.full_name = full_name
+    db.session.commit()
+    audit.log(user, "profile_updated", "user", user.id)
+    flash("Profile saved.")
+    return redirect(url_for("auth.settings"))
+
+
+@bp.route("/settings/password", methods=["POST"])
+@login_required
+def change_password():
+    user = current_user()
+    current_password = request.form.get("current_password", "")
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    if _rate_limited("change_password", 5, 900):
+        return redirect(url_for("auth.settings"))
+    if not check_password_hash(user.password_hash, current_password):
+        flash("Your current password is not correct.")
+    elif len(new_password) < 8:
+        flash("The new password must be at least 8 characters.")
+    elif new_password != confirm_password:
+        flash("The two new passwords do not match.")
+    elif new_password == current_password:
+        flash("Choose a new password that is different from your current one.")
+    else:
+        user.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+        audit.log(user, "password_changed", "user", user.id)
+        notify(
+            user,
+            "password_changed",
+            "Password changed",
+            "Your PaySplit password was changed. If this was not you, reset it now.",
+            link="/settings",
+            email=True,
+        )
+        flash("Password changed.")
+    return redirect(url_for("auth.settings"))
 
 
 @bp.route("/reset-password/<token>", methods=["GET", "POST"])

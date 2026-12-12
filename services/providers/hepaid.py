@@ -52,6 +52,16 @@ class HePaidPaymentProvider(PaymentProvider):
         self.session = session or requests.Session()
         self.clock = clock or time.time
 
+    @property
+    def mode(self):
+        """Which environment this key belongs to. Used to reject a live event
+        delivered to a test deployment (and vice versa)."""
+        if self.secret_key.startswith("hp_test_"):
+            return "Test"
+        if self.secret_key.startswith("hp_live_"):
+            return "Live"
+        return None
+
     # ---------- HTTP plumbing ----------
 
     def _request(self, method, path, *, params=None, body=None, idempotency_key=None):

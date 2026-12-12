@@ -9,7 +9,12 @@ def normalise_transfer_status(value):
     raw = (value or "").lower()
     if raw in ("succeeded", "success"):
         return "success"
-    if raw in ("failed", "reversed"):
+    if raw == "reversed":
+        # A reversal is NOT a failure: the money had already left, then the
+        # receiving bank sent it back. It must be posted as its own movement so
+        # the ledger never keeps claiming the beneficiary was paid.
+        return "reversed"
+    if raw == "failed":
         return "failed"
     if raw == "retrying":
         return "retrying"

@@ -16,7 +16,7 @@ def _is_missing(error):
 def reconcile_pending_transfers(provider, limit=50):
     items = (
         Disbursement.query.filter(
-            Disbursement.status.in_(("pending", "retrying")),
+            Disbursement.status.in_(("pending", "retrying", "success")),
             Disbursement.provider_reference.isnot(None),
         )
         .order_by(Disbursement.updated_at)
@@ -37,7 +37,9 @@ def reconcile_pending_transfers(provider, limit=50):
             continue
         except ProviderUnavailable:
             continue
-        if result.status in ("success", "failed"):
+        # A success row is only re-checked to catch a later reversal; applying a
+        # matching "success" again is a harmless no-op.
+        if result.status in ("success", "failed", "reversed"):
             apply_transfer_status(
                 item.user, item, result.status, result.failure_reason, result.fee
             )
@@ -91,7 +93,7 @@ def find_mismatches(provider, limit=50):
     items = (
         Disbursement.query.filter(
             Disbursement.provider_reference.isnot(None),
-            Disbursement.status.in_(("success", "failed")),
+            Disbursement.status.in_(("success", "failed", "reversed")),
         )
         .order_by(Disbursement.updated_at.desc())
         .limit(limit)

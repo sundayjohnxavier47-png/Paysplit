@@ -20,7 +20,7 @@
         <label for="status">Status</label>
         <select id="status" name="status">
           <option value="">All statuses</option>
-          {% for value in ["pending", "success", "failed", "retrying", "skipped"] %}
+          {% for value in ["pending", "success", "failed", "reversed", "retrying", "skipped"] %}
             <option value="{{ value }}" {{ 'selected' if filters.get('status') == value }}>{{ value }}</option>
           {% endfor %}
         </select>

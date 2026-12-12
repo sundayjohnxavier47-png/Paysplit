@@ -37,21 +37,12 @@
   <div class="grid grid-2">
     <div class="card">
       <h2>Plan</h2>
-      <form method="post" action="{{ url_for('dashboard.update_plan') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field">
-          <label for="expected_income">Expected monthly income (₦)</label>
-          <input id="expected_income" type="number" name="expected_income" step="0.01" min="0" required
-                 value="{{ user.expected_income | plain_naira }}">
-          <div class="hint">Your actual salary comes from the collection account, not this number.</div>
-        </div>
-        <div class="field">
-          <label for="pay_day">Pay day of the month</label>
-          <input id="pay_day" type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
-          <div class="hint">Between 1 and 28, so it exists in every month.</div>
-        </div>
-        <button type="submit" class="btn btn-primary">Save plan</button>
-      </form>
+      <p class="muted">
+        Expected monthly income: <strong>{{ user.expected_income | naira }}</strong><br>
+        Pay day of the month: <strong>{{ user.pay_day }}</strong>
+      </p>
+      <p class="hint">Your expected income is only used for previews and rule checks. Your actual salary comes from the collection account.</p>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('auth.settings') }}">Edit plan in settings</a>
     </div>
 
     <div class="card">

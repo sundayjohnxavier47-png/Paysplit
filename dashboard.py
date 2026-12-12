@@ -41,7 +41,7 @@ def _filtered_disbursements(user, args):
     cycle = (args.get("cycle") or "").strip()
     destination = (args.get("destination") or "").strip()
 
-    if status in ("pending", "success", "failed", "retrying", "skipped"):
+    if status in ("pending", "success", "failed", "reversed", "retrying", "skipped"):
         query = query.filter_by(status=status)
     if cycle:
         query = query.filter_by(cycle=cycle)
@@ -84,23 +84,23 @@ def update_plan():
 
     if income is None or income <= 0 or income * 100 != int(income * 100):
         flash("Enter a valid expected income (at most 2 decimal places).")
-        return redirect(url_for("dashboard.index"))
+        return redirect(url_for("auth.settings"))
     if pay_day_raw is None or pay_day_raw != int(pay_day_raw) or not 1 <= pay_day_raw <= 28:
         flash("Pay day must be a whole number from 1 to 28.")
-        return redirect(url_for("dashboard.index"))
+        return redirect(url_for("auth.settings"))
 
     income_kobo = int(income * 100)
     # A lower expected income must not make existing rules impossible to explain.
     if allocated_total(user, income_kobo) > income_kobo:
         flash("Your active rules add up to more than that income. Edit or pause them first.")
-        return redirect(url_for("dashboard.index"))
+        return redirect(url_for("auth.settings"))
 
     user.expected_income = income_kobo
     user.pay_day = int(pay_day_raw)
     db.session.commit()
     audit.log(user, "plan_updated", "user", user.id)
     flash("Plan saved.")
-    return redirect(url_for("dashboard.index"))
+    return redirect(url_for("auth.settings"))
 
 
 @bp.route("/split", methods=["POST"])

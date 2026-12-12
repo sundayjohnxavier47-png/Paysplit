@@ -46,6 +46,7 @@ FILES = [
     "templates/verify_result.html", "templates/forgot_password.html",
     "templates/reset_password.html", "templates/notifications.html",
     "templates/transaction_detail.html", "templates/receipt.html",
+    "templates/settings.html",
     "reset_db.py",
 ]
 for path in FILES:

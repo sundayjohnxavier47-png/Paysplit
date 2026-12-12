@@ -66,6 +66,19 @@ def handle_hepaid_webhook(headers, raw_body, provider):
     Raises WebhookVerificationError for a bad signature.
     """
     event = provider.handle_webhook(headers, raw_body)
+
+    # A Test deployment must never act on a Live event (or the other way round).
+    # The signature can still be valid, because the secret is shared per endpoint.
+    expected_mode = getattr(provider, "mode", None)
+    if event.mode and expected_mode and event.mode.lower() != expected_mode.lower():
+        row, _duplicate = record_event("hepaid", event)
+        row.status = "ignored"
+        row.error = "Event mode {} does not match key mode {}.".format(
+            event.mode, expected_mode
+        )
+        db.session.commit()
+        return row, "ignored"
+
     row, duplicate = record_event("hepaid", event)
 
     if duplicate and row.status in ("processed", "ignored"):

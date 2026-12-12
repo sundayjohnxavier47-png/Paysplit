@@ -190,3 +190,22 @@ Remaining after code:
 4. Ledger entries are append-only: the app refuses to update or delete them.
 5. The split engine will only know the provider through a small interface, so
    replacing HePaid does not touch the ledger or the rules code.
+
+## Phase 6 — settings, reversals, mode guard (done)
+
+Built:
+
+- `/settings`: salary plan, profile name and an in-app password change, with
+  the plan form moved off the dashboard. The brief lists "settings" as a
+  primary screen; it now exists in the nav.
+- `transfer.reversed` is its own ledger movement. A success that comes back
+  debits the collection account and credits the beneficiary payout, so the
+  books stop claiming a paid beneficiary. A duplicate reversal is a no-op, a
+  reversal of a row that never paid does nothing, and a reversed row is never
+  retried in the same cycle (so a returned payment cannot be paid twice).
+- Reconciliation now re-checks `success` rows for a later reversal.
+- Webhooks whose `mode` does not match the key's mode (`Test` vs `Live`) are
+  stored and ignored instead of acted on.
+- History filter and badge support the `reversed` status.
+
+Tests: 149 passing.

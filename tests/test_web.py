@@ -324,3 +324,31 @@ def test_security_headers_are_sent(client):
     headers = client.get("/health").headers
     assert headers["X-Frame-Options"] == "DENY"
     assert headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_a_csp_header_is_sent(client):
+    policy = client.get("/health").headers["Content-Security-Policy"]
+    assert "default-src 'self'" in policy
+    assert "frame-ancestors 'none'" in policy
+
+
+def test_session_is_time_limited(client, make_user):
+    import datetime
+    from flask import session
+
+    user = make_user(email="life@t.com")
+    login_as(client, user)
+    with client.session_transaction() as current:
+        # Flask stores the expiry on the session cookie, not the dict, so check
+        # the app configured a permanent lifetime instead.
+        assert current.permanent is True
+    assert client.application.config["PERMANENT_SESSION_LIFETIME"] == datetime.timedelta(days=14)
+
+
+def test_malformed_email_is_rejected_on_signup(client):
+    response = client.post(
+        "/register",
+        data={"email": "not-an-email", "password": "longenough1", "full_name": "A"},
+    )
+    assert b"valid email" in response.data
+    assert User.query.count() == 0

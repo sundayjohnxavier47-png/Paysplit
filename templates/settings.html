@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Settings</h1>
+      <p class="muted">Your plan, profile, password and account status.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Salary plan</h2>
+      <form method="post" action="{{ url_for('dashboard.update_plan') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="expected_income">Expected monthly income (₦)</label>
+          <input id="expected_income" type="number" name="expected_income" step="0.01" min="0" required
+                 value="{{ user.expected_income | plain_naira }}">
+          <div class="hint">Used for previews and rule checks only. Your real salary arrives through the collection account.</div>
+        </div>
+        <div class="field">
+          <label for="pay_day">Pay day of the month</label>
+          <input id="pay_day" type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
+          <div class="hint">Between 1 and 28, so it exists in every month.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save plan</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Profile</h2>
+      <form method="post" action="{{ url_for('auth.update_profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input id="full_name" type="text" name="full_name" maxlength="120" required
+                 value="{{ user.full_name }}">
+          <div class="hint">This is the name your collection account uses. Changing it here does not rename an existing account.</div>
+        </div>
+        <div class="field">
+          <label for="email_readonly">Email</label>
+          <input id="email_readonly" type="email" value="{{ user.email }}" disabled>
+          <div class="hint">Email changes are not enabled in this build.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save profile</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Change password</h2>
+      <form method="post" action="{{ url_for('auth.change_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="current_password">Current password</label>
+          <input id="current_password" type="password" name="current_password" required
+                 autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label for="new_password">New password</label>
+          <input id="new_password" type="password" name="new_password" required minlength="8"
+                 autocomplete="new-password">
+          <div class="hint">At least 8 characters.</div>
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm new password</label>
+          <input id="confirm_password" type="password" name="confirm_password" required minlength="8"
+                 autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary">Change password</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Account status</h2>
+      <p>
+        Identity check:
+        {% if kyc %}
+          <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+        {% else %}
+          <span class="badge badge-paused">not started</span>
+        {% endif %}
+      </p>
+      <p>
+        Collection account:
+        {% if account %}
+          <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+          <span class="muted">{{ account.bank_name }} · {{ account.account_number }}</span>
+        {% else %}
+          <span class="badge badge-paused">not opened</span>
+        {% endif %}
+      </p>
+      <p class="muted">
+        Collection balance: <strong>{{ collection | naira }}</strong><br>
+        {{ wallet_count }} savings wallet(s) · {{ rule_count }} rule(s) · {{ beneficiary_count }} beneficiary(ies)
+      </p>
+      <div class="row">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.index') }}">Identity verification</a>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.collection_account') }}">Collection account</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your data</h2>
+    <p class="muted">Download everything PaySplit holds about you, or export a statement.</p>
+    <div class="row">
+      <a class="btn btn-outline" href="{{ url_for('dashboard.export_json') }}">Export my data (JSON)</a>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.statement_csv') }}">Download statement (CSV)</a>
+    </div>
+  </div>
+{% endblock %}

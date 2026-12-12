@@ -42,6 +42,8 @@ from services.ports import (
 class FakePaymentProvider(PaymentProvider):
     """A provider double used ONLY in tests. Never part of the application."""
 
+    mode = "Test"
+
     def __init__(self):
         self.banks = [Bank(code="058", name="GTBank")]
         self.resolved = ResolvedAccount(

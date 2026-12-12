@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 from dotenv import load_dotenv
 
@@ -57,3 +58,10 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("PRODUCTION") == "1"
+
+    # A stale browser session should not stay logged in forever.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=14)
+
+    # Flask refuses a request body larger than this before reading it. The KYC
+    # page also caps the selfie at 5 MB; this is the outer guard.
+    MAX_CONTENT_LENGTH = 8 * 1024 * 1024
