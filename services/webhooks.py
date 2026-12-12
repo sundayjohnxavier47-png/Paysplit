@@ -190,6 +190,28 @@ def _handle_pay_in(event, provider):
     return "processed"
 
 
+# The event type is the provider's own classification, so it wins over a
+# missing or oddly-worded `status` field inside the payload.
+EVENT_STATUS = {
+    "transfer.succeeded": "success",
+    "transfer.failed": "failed",
+    "transfer.reversed": "reversed",
+}
+
+
+def _transfer_status(event, data):
+    """Work out the transfer status, trusting the event type over the payload.
+
+    A `transfer.reversed` event is a reversal whatever its `status` field says.
+    Relying on the field alone silently drops a reversal when the provider
+    omits it or words it differently, leaving a paid row that never gets undone.
+    """
+    event_type = (event.event_type or "").lower()
+    if event_type in EVENT_STATUS:
+        return EVENT_STATUS[event_type]
+    return normalise_transfer_status(data.get("status"))
+
+
 def _handle_transfer(event):
     data = event.data or {}
     reference = data.get("reference")
@@ -200,7 +222,7 @@ def _handle_transfer(event):
     if item is None:
         return "ignored"
 
-    status = normalise_transfer_status(data.get("status"))
+    status = _transfer_status(event, data)
     failure_reason = data.get("failureReason")
     fee = int(data.get("fee") or 0)
     apply_transfer_status(item.user, item, status, failure_reason, fee)

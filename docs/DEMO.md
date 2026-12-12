@@ -77,13 +77,20 @@ cannot run the split twice. A pending row is saved before any transfer is sent.�
 5. Download the CSV statement.
 6. Click **Export my data** to show the JSON export.
 
-## 3:40 — Notifications and security
+## 3:40 — Settings, notifications and security
 
-1. Open **Notifications** and show the login/KYC/split messages.
-2. Mention audit logging for logins, KYC, rule changes and disbursements.
-3. Mention hashed passwords, CSRF tokens, secure cookies, security headers,
-   password re-entry before a manual split, per-user access checks and auth rate
-   limiting.
+1. Open **Settings** and show the salary plan, profile and in-app password
+   change. Point out that the plan form lives here, not on the dashboard.
+2. Open **Notifications** and show the login/KYC/split messages.
+3. In **History**, filter by the `reversed` status and open a payment that came
+   back: the ledger shows the payout undone and the money returned to the
+   collection account. A duplicate reversal webhook is a no-op, and a reversed
+   row is never retried in the same cycle, so a returned payment cannot be paid
+   twice.
+4. Mention audit logging for logins, KYC, rule changes and disbursements.
+5. Mention hashed passwords, CSRF tokens, secure cookies, security headers
+   (including a nonce-based Content-Security-Policy), password re-entry before a
+   manual split, per-user access checks and auth rate limiting.
 
 ## 4:10 — Architecture
 

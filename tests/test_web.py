@@ -330,6 +330,24 @@ def test_a_csp_header_is_sent(client):
     policy = client.get("/health").headers["Content-Security-Policy"]
     assert "default-src 'self'" in policy
     assert "frame-ancestors 'none'" in policy
+    # Scripts must carry a per-request nonce, not the blanket 'unsafe-inline'.
+    assert "script-src 'self' 'nonce-" in policy
+    assert "script-src 'self' 'unsafe-inline'" not in policy
+
+
+def test_the_csp_nonce_matches_the_script_tags(client):
+    import re
+
+    response = client.get("/login")
+    header = response.headers["Content-Security-Policy"]
+    nonce = re.search(r"script-src 'self' 'nonce-([^']+)'", header).group(1)
+    assert nonce
+    # Every <script> tag in the page must carry the same nonce the header allows.
+    tags = re.findall(r"<script[^>]*>", response.get_data(as_text=True))
+    assert tags, "expected at least one script tag"
+    for tag in tags:
+        assert 'nonce="{}"'.format(nonce) in tag, tag
+    assert "onsubmit=" not in response.get_data(as_text=True)
 
 
 def test_session_is_time_limited(client, make_user):
@@ -352,3 +370,19 @@ def test_malformed_email_is_rejected_on_signup(client):
     )
     assert b"valid email" in response.data
     assert User.query.count() == 0
+
+
+def test_an_oversized_upload_gets_a_friendly_message(client, app, make_user):
+    # Send more than MAX_CONTENT_LENGTH bytes of body. Flask refuses it when the
+    # view reads the form, and the 413 handler should flash a readable message.
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+    user = make_user(email="big@t.com")
+    login_as(client, user)
+    big = b"x" * (app.config["MAX_CONTENT_LENGTH"] + 1)
+
+    response = client.post("/kyc", data=big, content_type="application/octet-stream")
+
+    assert response.status_code == 303
+    assert response.headers["Location"].endswith("/kyc")
+    follow = client.get("/kyc")
+    assert b"too large" in follow.data

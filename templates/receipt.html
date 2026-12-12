@@ -41,7 +41,7 @@
 {% endblock %}
 
 {% block scripts %}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // Inline handlers are blocked by the Content-Security-Policy, so the
     // print button is wired here instead of with an onclick attribute.
     (function () {

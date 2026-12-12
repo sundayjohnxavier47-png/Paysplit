@@ -193,7 +193,7 @@
                     <button type="submit" class="btn btn-outline btn-sm">{{ "Pause" if rule.active else "Activate" }}</button>
                   </form>
                   <form class="inline-form" method="post" action="{{ url_for('setup.delete_rule', rule_id=rule.id) }}"
-                        onsubmit="return confirm('Delete this rule? Your payment history stays.')">
+                        data-confirm="Delete this rule? Your payment history stays.">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                   </form>

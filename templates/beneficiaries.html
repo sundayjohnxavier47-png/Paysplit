@@ -90,7 +90,7 @@
                     <span class="badge badge-active">Used by a rule</span>
                   {% else %}
                     <form class="inline-form" method="post" action="{{ url_for('setup.delete_beneficiary', beneficiary_id=beneficiary.id) }}"
-                          onsubmit="return confirm('Delete this beneficiary?')">
+                          data-confirm="Delete this beneficiary?">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                     </form>

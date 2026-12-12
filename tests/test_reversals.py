@@ -74,6 +74,30 @@ def test_a_reversal_webhook_reaches_the_disbursement(
     assert ledger.collection_balance(user.id) == 10_000_000
 
 
+def test_a_reversal_event_without_a_status_field_is_still_applied(
+    ready_user, make_beneficiary, make_rule, fake_provider
+):
+    """The event type says "reversed"; a missing status must not drop it."""
+    user = ready_user()
+    item = paid_transfer(user, make_beneficiary, make_rule, fake_provider)
+
+    fake_provider.webhook_event = ProviderEvent(
+        event_id="evt_reversed_2",
+        event_type="transfer.reversed",
+        mode="Test",
+        data={
+            "reference": item.provider_reference,
+            "amount": 3_000_000,
+        },
+    )
+
+    _row, result = handle_hepaid_webhook({}, b"", fake_provider)
+
+    assert result == "processed"
+    assert item.status == "reversed"
+    assert ledger.collection_balance(user.id) == 10_000_000
+
+
 def test_a_reversed_row_is_not_retried_in_the_same_cycle(
     ready_user, make_beneficiary, make_rule, fake_provider
 ):

@@ -209,3 +209,30 @@ Built:
 - History filter and badge support the `reversed` status.
 
 Tests: 149 passing.
+
+Next:
+
+- Phase 7: fix `transfer.reversed` webhooks that arrive without a `status`
+  field (the event type is now authoritative), and bring the documentation's
+  test counts up to date.
+
+### Key design decision in plain English
+
+1. A webhook's **event type** is the provider's own classification, so it wins
+   over a `status` field inside the payload. Trusting the field alone would
+   silently drop a reversal that omits it, leaving a paid row that is never
+   undone.
+
+## Phase 7 — reversal signal, docs (done)
+
+Built:
+
+- `services/webhooks.py`: `transfer.reversed`, `transfer.succeeded` and
+  `transfer.failed` now take their status from the event type, falling back to
+  the payload's `status` only for other event types. A reversal with no status
+  field is applied instead of being treated as `pending` and dropped.
+- A regression test proves a reversal event without a status field still posts
+  to the ledger.
+- Documentation test counts corrected to the real total.
+
+Tests: 153 passing.

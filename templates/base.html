@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Home{% endblock %} | PaySplit</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>💸</text></svg>">
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // Runs before the page is drawn, so there is no white flash. Uses the saved
     // choice, otherwise the operating system's preference.
     (function () {
@@ -66,7 +66,7 @@
     PaySplit · Flask · Payments run in the HePaid sandbox, so no real money moves.
   </footer>
 
-  <script>
+  <script nonce="{{ csp_nonce }}">
     // The toggle button: flips the theme, remembers it, and updates its own label.
     (function () {
       var button = document.getElementById('theme-toggle');
@@ -84,6 +84,19 @@
       });
 
       updateLabel();
+    })();
+
+    // Forms marked data-confirm ask before a destructive action. An onsubmit
+    // attribute would be blocked by the CSP, so the check is attached here.
+    (function () {
+      var forms = document.querySelectorAll('form[data-confirm]');
+      for (var i = 0; i < forms.length; i++) {
+        forms[i].addEventListener('submit', function (event) {
+          if (!window.confirm(this.getAttribute('data-confirm'))) {
+            event.preventDefault();
+          }
+        });
+      }
     })();
   </script>
   {% block scripts %}{% endblock %}

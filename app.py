@@ -1,11 +1,13 @@
 import hmac
 import os
+import secrets
 
 import click
 from flask import (
     Flask,
     abort,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -72,6 +74,17 @@ def create_app():
     app.jinja_env.filters["naira"] = naira
     app.jinja_env.filters["plain_naira"] = plain_naira
 
+    @app.before_request
+    def issue_csp_nonce():
+        # A fresh random value per request. Templates put it on their <script>
+        # tags, and the CSP allows only scripts carrying it, so an injected
+        # inline script cannot run.
+        g.csp_nonce = secrets.token_urlsafe(16)
+
+    @app.context_processor
+    def inject_csp_nonce():
+        return {"csp_nonce": g.get("csp_nonce", "")}
+
     @app.context_processor
     def inject_unread_notifications():
         if "user_id" in session:
@@ -91,24 +104,36 @@ def create_app():
         flash("That form expired or was not valid. Please try again.")
         return redirect(url_for("home"))
 
+    @app.errorhandler(413)
+    def handle_too_large(_error):
+        # The body is capped before it is read. Say so in the app's own words
+        # rather than showing a bare error page. Redirect to a known page, never
+        # to the Referer header, which a client controls.
+        flash("That upload is too large. A selfie must be smaller than 5 MB.")
+        if "user_id" in session:
+            return redirect(url_for("kyc.index")), 303
+        return redirect(url_for("home")), 303
+
     @app.after_request
     def add_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        # The app uses no external scripts, styles or images. A strict policy
-        # stops an injected script from running or phoning home. `unsafe-inline`
-        # is allowed only for style attributes used by the progress bars; the
-        # few inline scripts are same-origin app code, not user input.
+        # The app loads no external scripts, styles or images. Scripts need the
+        # per-request nonce, so only the app's own tags run; an injected inline
+        # script has no nonce and is refused. Style attributes on the progress
+        # bars still need `unsafe-inline`; that is weaker, but styles cannot
+        # read data or call the API the way a script can.
+        nonce = g.get("csp_nonce", "")
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'nonce-{}'; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; "
             "form-action 'self'; "
             "frame-ancestors 'none'; "
             "base-uri 'self'"
-        )
+        ).format(nonce)
         return response
 
     @app.route("/")
