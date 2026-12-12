@@ -1,0 +1,59 @@
+import os
+
+from dotenv import load_dotenv
+
+# Reads .env (kept out of Git) into environment variables. On the host, real
+# environment variables are already set and win over the file.
+load_dotenv()
+
+HEPAID_TEST_URL = "https://hepaid-be-dev-14573850302.europe-west1.run.app/v1"
+
+
+def _database_url():
+    url = os.environ.get("DATABASE_URL", "sqlite:///paysplit.db")
+    # Hosts hand out "postgres://" or "postgresql://", but the installed driver is
+    # psycopg2, so name it explicitly or SQLAlchemy looks for psycopg 3.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
+    return url
+
+
+class Config:
+    SQLALCHEMY_DATABASE_URI = _database_url()
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    # Signs the login cookie. Must be set on the host.
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
+
+    # Background timer. Tests and CLI-only work set this to 0.
+    SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "1") == "1"
+
+    # HePaid payments sandbox. An empty key keeps the app bootable locally but
+    # every provider call fails with a clear message.
+    HEPAID_SECRET_KEY = os.environ.get("HEPAID_SECRET_KEY", "")
+    HEPAID_BASE_URL = os.environ.get("HEPAID_BASE_URL", HEPAID_TEST_URL)
+    HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
+
+    # Dojah KYC sandbox. The secret key goes in the Authorization header as-is
+    # (no "Bearer" prefix).
+    DOJAH_BASE_URL = os.environ.get("DOJAH_BASE_URL", "https://sandbox.dojah.io")
+    DOJAH_APP_ID = os.environ.get("DOJAH_APP_ID", "")
+    DOJAH_SECRET_KEY = os.environ.get("DOJAH_PRIVATE_KEY", "")
+    DOJAH_PUBLIC_KEY = os.environ.get("DOJAH_PUBLIC_KEY", "")
+
+    # ZeptoMail SMTP. Sending is skipped with a clear error if these are empty.
+    SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.zeptomail.com")
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "emailapikey")
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_FROM = os.environ.get("SMTP_FROM", "")
+
+    # Secret for the token-protected daily job URL. Empty disables the URL.
+    CRON_TOKEN = os.environ.get("CRON_TOKEN", "")
+
+    # Login cookie hardening: hidden from JavaScript, not sent on cross-site
+    # POSTs, and only sent over HTTPS in production.
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("PRODUCTION") == "1"

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Receipt #{{ item.id }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Payment receipt</h1>
+      <p class="muted">PaySplit receipt #{{ item.id }}</p>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn-primary" onclick="window.print()">Print / save as PDF</button>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">Back to detail</a>
+    </div>
+  </div>
+
+  <div class="card receipt">
+    <h2>PaySplit</h2>
+    <p class="muted">Salary splitting and payments</p>
+
+    <div class="table-wrap">
+      <table class="data">
+        <tr><th>Receipt number</th><td>PS-{{ "%06d" | format(item.id) }}</td></tr>
+        <tr><th>Date (UTC)</th><td>{{ item.created_at.strftime("%d %B %Y, %H:%M") }}</td></tr>
+        <tr><th>Account holder</th><td>{{ user.full_name }}</td></tr>
+        <tr><th>Email</th><td>{{ user.email }}</td></tr>
+        <tr><th>Cycle</th><td>{{ item.cycle }}</td></tr>
+        <tr><th>Destination</th><td>{{ item.destination_name }}</td></tr>
+        <tr><th>Destination type</th><td>{{ item.destination_type }}</td></tr>
+        {% if item.destination_last4 %}<tr><th>Account</th><td>••••{{ item.destination_last4 }}</td></tr>{% endif %}
+        <tr><th>Requested</th><td>{{ item.desired_amount | naira }}</td></tr>
+        <tr><th>Paid</th><td><strong>{{ item.amount | naira }}</strong></td></tr>
+        <tr><th>Status</th><td>{{ item.status }}</td></tr>
+        {% if item.provider_reference %}<tr><th>Provider reference</th><td><code>{{ item.provider_reference }}</code></td></tr>{% endif %}
+      </table>
+    </div>
+
+    <p class="muted" style="margin-top:1rem">
+      This receipt was generated from PaySplit's double-entry ledger. Payments run
+      in the provider sandbox, so no real money moved.
+    </p>
+  </div>
+{% endblock %}

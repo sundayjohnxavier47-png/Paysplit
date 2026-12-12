@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Beneficiaries{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Bank beneficiaries</h1>
+      <p class="muted">Every account is verified with a HePaid name enquiry before it is saved.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Add a beneficiary</h2>
+
+      {% if bank_error %}
+        <div class="flash" role="alert">
+          The bank list could not be loaded: {{ bank_error }}
+        </div>
+        <p class="muted" style="margin-top:1rem">
+          You can still add an account by typing its bank code. Try reloading if you are unsure.
+        </p>
+      {% endif %}
+
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="name">Name you will recognise</label>
+          <input id="name" type="text" name="name" maxlength="80" required
+                 placeholder="For example: Mother" value="{{ form.get('name', '') }}">
+        </div>
+
+        <div class="field">
+          <label for="bank_code">Bank</label>
+          {% if banks %}
+            <select id="bank_code" name="bank_code" required>
+              <option value="">Choose a bank</option>
+              {% for bank in banks %}
+                <option value="{{ bank.code }}" {{ 'selected' if form.get('bank_code') == bank.code }}>
+                  {{ bank.name }}
+                </option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input id="bank_code" type="text" name="bank_code" maxlength="20" required
+                   placeholder="Bank code, for example 058" value="{{ form.get('bank_code', '') }}">
+          {% endif %}
+        </div>
+
+        <div class="field">
+          <label for="account_number">Account number</label>
+          <input id="account_number" type="text" name="account_number" maxlength="10"
+                 inputmode="numeric" pattern="[0-9]{10}" required
+                 placeholder="10 digits" value="{{ form.get('account_number', '') }}">
+          <div class="hint">The account name is checked with HePaid before saving.</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Verify and save</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Why name enquiry matters</h2>
+      <p class="muted">
+        A wrong digit can send money to a stranger. We ask HePaid for the real
+        account name and show it here. A failed check means nothing is saved.
+      </p>
+      <p class="muted">
+        Beneficiaries with a rule or payment history cannot be deleted, so the
+        ledger always has a destination to point at.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your beneficiaries</h2>
+    {% if rows %}
+      <div class="table-wrap">
+        <table class="data">
+          <tr><th>Name</th><th>Bank</th><th>Account</th><th>Verified name</th><th>Actions</th></tr>
+          {% for beneficiary, rule in rows %}
+            <tr>
+              <td><strong>{{ beneficiary.name }}</strong></td>
+              <td>{{ beneficiary.bank_name or beneficiary.bank_code }}</td>
+              <td>{{ beneficiary.account_number }}</td>
+              <td>{{ beneficiary.account_name }}</td>
+              <td>
+                <div class="actions">
+                  {% if rule %}
+                    <span class="badge badge-active">Used by a rule</span>
+                  {% else %}
+                    <form class="inline-form" method="post" action="{{ url_for('setup.delete_beneficiary', beneficiary_id=beneficiary.id) }}"
+                          onsubmit="return confirm('Delete this beneficiary?')">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>No beneficiaries yet. Add one above.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,31 @@
+name: PaySplit daily jobs
+
+on:
+  schedule:
+    # 06:00 UTC every day. Also wakes the free Render service.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run due splits
+        env:
+          PAYSPLIT_URL: ${{ vars.PAYSPLIT_URL }}
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          curl -fsS --max-time 120 -X POST \
+            "${PAYSPLIT_URL}/internal/run-due-splits" \
+            -H "X-Cron-Token: ${CRON_TOKEN}"
+
+      - name: Reconcile provider records
+        env:
+          PAYSPLIT_URL: ${{ vars.PAYSPLIT_URL }}
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          curl -fsS --max-time 120 -X POST \
+            "${PAYSPLIT_URL}/internal/reconcile" \
+            -H "X-Cron-Token: ${CRON_TOKEN}"

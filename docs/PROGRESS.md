@@ -1,0 +1,192 @@
+# PaySplit progress
+
+## Phase 1 — data model, double-entry ledger, provider seam (done)
+
+Built:
+
+- New tables: users, wallets, beneficiaries, rules, KYC records, collection
+  accounts, pay-ins, split runs, disbursements, ledger accounts/transactions/
+  entries, webhook events, notifications, audit log, email tokens.
+- Priority rules with a database check that each rule has exactly one
+  destination and a unique constraint that each wallet/beneficiary has one rule.
+- `services/ledger.py`: balanced double-entry postings, derived balances, and
+  database-level protection against changing or deleting an entry.
+- `services/ports.py`: `PaymentProvider` and `VerificationProvider` interfaces.
+- `services/providers/hepaid.py`: real HePaid adapter with Bearer auth,
+  Idempotency-Key on every write, `{success,data,error}` parsing, status
+  normalisation, and HMAC-SHA256 webhook signature checking.
+- Setup screens for saving wallets, verifying bank beneficiaries with HePaid
+  name enquiry, and creating/editing/pausing/deleting priority rules.
+- `reset_db.py`, updated `seed_demo.py`, `check_setup.py`, `.env.example`.
+- Paystack and simulation code/tests removed.
+
+Tests: 61 passing for Phase 1.
+
+## Phase 2 — allocation, execution, webhooks, reconciliation (done)
+
+Built:
+
+- `services/allocation.py`: priority order, fixed/percent rules, floor
+  rounding, remainder stays in collection, partial then skipped when the money
+  runs out.
+- `services/execution.py`: one split run per user/month, one payment row per
+  rule/month, pending-first rows, retries only for clear failures, no automatic
+  retry when the outcome is unknown, provider fees recorded in the ledger.
+- `services/webhooks.py` and `/webhooks/hepaid`: signature-checked HePaid
+  webhook, stored event ids, duplicate handling, pay-in verification before
+  crediting, transfer status updates.
+- `services/scheduler.py`, `/internal/run-due-splits`, `/internal/reconcile`,
+  `flask run-due-splits`, `flask reconcile`, and the manual "Run now" button
+  with password re-entry.
+- `services/reconciliation.py`: resolves pending transfers from the provider,
+  refreshes collection accounts and reports mismatches.
+
+Tests: 92 passing.
+
+Next:
+
+- Phase 3: Dojah KYC (BVN/NIN + liveness), collection-account creation gated by
+  approved KYC, email verification before the dashboard, password reset.
+
+### Key design decision in plain English
+
+1. The allocation engine is pure arithmetic: rules in, decisions out. It does
+   not touch the database or a provider, so it is easy to test.
+2. The payment row is saved as `pending` before any provider call. A crash can
+   therefore never lead to a second payment.
+3. A unique `(user, rule, month)` row is the final guard against paying the
+   same rule twice, whatever triggered the run.
+4. A clear provider refusal is retried with a new attempt reference. An
+   unknown outcome stays pending and is only resolved by a webhook or the
+   reconciliation check.
+5. Percentages round down to whole kobo; the remainder stays in the collection
+   account and is never silently moved.
+
+## Phase 3 — KYC, collection account, email verification, password reset (done)
+
+Built:
+
+- `services/providers/dojah.py`: Dojah sandbox adapter. It runs a liveness
+  check and a BVN/NIN selfie match, using Dojah's raw secret key and `AppId`
+  headers. Statuses are normalised to approved/rejected.
+- KYC page: BVN or NIN plus a selfie upload. Only the type, last four digits,
+  provider reference and decision are stored; the number and image are
+  discarded after the provider call.
+- Collection-account page: requires approved KYC, asks for the BVN/NIN again,
+  and calls HePaid's virtual-account endpoint. The number is not stored.
+- `services/mailer.py` (ZeptoMail SMTP), `services/tokens.py` (hashed one-time
+  links), and `services/rate_limit.py`.
+- Email verification before the dashboard, resend verification, forgot
+  password and reset password.
+- Tests for the Dojah adapter, KYC gating, no-ID-storage, collection account,
+  verification links, password reset and login rate limiting.
+
+Tests: 117 passing.
+
+Next:
+
+- Phase 4: in-app and email notifications, receipts, CSV statements,
+  filterable/paginated history, audit log and user data export.
+
+### Key design decision in plain English
+
+1. KYC and the collection account are two separate steps so the full BVN/NIN
+   never has to be stored: it is used once for verification and once for the
+   bank account, then forgotten.
+2. Dojah's synchronous sandbox calls return an approved/rejected decision, so
+   the app does not need to poll or fake a webhook.
+3. One-time links are random tokens; only their SHA-256 hash is stored, so a
+   database leak cannot be used to reset an account.
+4. Unverified users can log in but cannot open the dashboard or move money.
+5. Auth endpoints have a simple in-process rate limit, which is enough for the
+   single-worker deployment.
+
+## Phase 4 — notifications, history, receipts, statements, audit, export (done)
+
+Built:
+
+- `services/notifications.py`: every notification is written in-app first, then
+  emailed if the user is verified. A dedupe key stops the same split or transfer
+  creating duplicate messages.
+- Notifications for new login, KYC decisions, split results, insufficient
+  funds, failed/retrying transfers and an upcoming pay day.
+- `services/audit.py`: audit rows for logins, KYC, collection accounts,
+  wallet/beneficiary/rule changes, plan changes and manual splits. Sensitive
+  numbers are never put in the detail.
+- Filterable, paginated history with transaction detail, HTML receipts,
+  CSV statements and a JSON export of the user's own data.
+- Notifications page with unread badge and mark-all-read.
+- Tests for notifications, audit, filters, pagination, CSV, export, receipts
+  and per-user access control.
+
+Tests: 135 passing.
+
+Next:
+
+- Phase 5: deploy to Render, configure provider webhooks, run the real HePaid
+  and Dojah sandboxes end to end, rewrite README, finalise TOOL_CHOICES and
+  write the demo script.
+
+### Key design decision in plain English
+
+1. A notification is always saved in-app first, so a broken SMTP server never
+   loses the message.
+2. A dedupe key makes notification creation idempotent, just like the ledger
+   references and provider event ids.
+3. Audit rows record who did what, when and from which IP, but never the BVN,
+   NIN, selfie, token or secret.
+4. History reads from disbursements, while the ledger remains the source of
+   truth for money; the detail page shows both.
+5. Exports contain only the logged-in user's own records and never the password
+   hash or anyone else's data.
+
+## Phase 5 — documentation and deployment tooling (done)
+
+Built:
+
+- Full README: architecture, what is real, local setup, environment variable
+  names, provider setup, Render deployment, tests, exports and known
+  limitations.
+- `docs/DEMO.md`: a 3–5 minute demo script.
+- `scripts/sandbox_check.py`: a manual check of the real HePaid and Dojah
+  sandboxes, including optional liveness/selfie verification.
+- `Procfile` with the gunicorn start command.
+- `.github/workflows/daily.yml`: a free daily job that calls the token-protected
+  run-due-splits and reconcile URLs, and wakes the free Render service.
+- Local demo seed now creates an email-verified demo user so the UI can be
+  shown without an inbox.
+
+Tests: 135 passing.
+
+Remaining after code:
+
+- Set the provider and SMTP values in Render.
+- Point the HePaid test webhook at the Render URL.
+- Run the real sandbox check and trigger one test pay-in.
+
+### Key design decision in plain English
+
+1. The app is provider-agnostic: HePaid and Dojah sit behind ports.
+2. Sandbox credentials are never committed; `.env` is ignored and `.env.example`
+   lists names only.
+3. The README separates what is real from what is sandbox, so the demo makes no
+   false claims.
+4. The demo script shows the ledger and idempotency, not just the happy path.
+5. The daily GitHub Action is a free way to wake the sleeping host and run
+   catch-up jobs.
+
+
+
+
+
+### Key design decision in plain English
+
+1. Money is stored as whole kobo, never a decimal, so rounding cannot create
+   or destroy money.
+2. Every movement is written twice: a debit in one account and an equal credit
+   in another. The database refuses an unbalanced transaction.
+3. Balances are not stored; they are added up from the ledger entries each
+   time. That makes it impossible for a balance to drift away from history.
+4. Ledger entries are append-only: the app refuses to update or delete them.
+5. The split engine will only know the provider through a small interface, so
+   replacing HePaid does not touch the ledger or the rules code.
