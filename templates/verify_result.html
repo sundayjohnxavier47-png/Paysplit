@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Email verification{% endblock %}
+{% block content %}
+  <div class="card auth-card">
+    <h1>{{ "Email verified" if ok else "Link problem" }}</h1>
+    <p class="{{ 'muted' if ok else '' }}">{{ message }}</p>
+    {% if ok %}
+      <p><a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">Log in</a></p>
+    {% else %}
+      <p><a class="btn btn-outline btn-block" href="{{ url_for('auth.login') }}">Back to login</a></p>
+    {% endif %}
+  </div>
+{% endblock %}

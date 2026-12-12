@@ -8,12 +8,16 @@ from sqlalchemy import text
 
 import auth
 import dashboard
+import kyc
 import setup as setup_routes
 import webhooks
 from config import Config
 from models import db
+from services.mailer import SmtpMailer
 from services.money import naira, plain_naira
+from services.providers.dojah import DojahVerificationProvider
 from services.providers.hepaid import HePaidPaymentProvider
+from services.rate_limit import RateLimiter
 from services.reconciliation import run_reconciliation
 from services.scheduler import run_due_splits, start_scheduler
 
@@ -41,12 +45,26 @@ def create_app():
         base_url=app.config["HEPAID_BASE_URL"],
         webhook_secret=app.config["HEPAID_WEBHOOK_SECRET"],
     )
+    app.extensions["verification_provider"] = DojahVerificationProvider(
+        app_id=app.config["DOJAH_APP_ID"],
+        secret_key=app.config["DOJAH_SECRET_KEY"],
+        base_url=app.config["DOJAH_BASE_URL"],
+    )
+    app.extensions["mailer"] = SmtpMailer(
+        host=app.config["SMTP_HOST"],
+        port=app.config["SMTP_PORT"],
+        username=app.config["SMTP_USERNAME"],
+        password=app.config["SMTP_PASSWORD"],
+        sender=app.config["SMTP_FROM"],
+    )
+    app.extensions["rate_limiter"] = RateLimiter()
 
     app.jinja_env.filters["naira"] = naira
     app.jinja_env.filters["plain_naira"] = plain_naira
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)
+    app.register_blueprint(kyc.bp)
     app.register_blueprint(setup_routes.bp)
     app.register_blueprint(webhooks.bp)
     # Provider webhooks have no form, so they cannot carry a CSRF token.

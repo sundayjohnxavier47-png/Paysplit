@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Collection account{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Collection account</h1>
+      <p class="muted">Your salary is paid into this dedicated HePaid virtual account.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+  </div>
+
+  {% if account %}
+    <div class="card">
+      <h2>Account status</h2>
+      <p><span class="badge badge-{{ account.status }}">{{ account.status }}</span></p>
+      {% if account.status == "active" %}
+        <p class="muted">Share these details with your employer or anyone paying your salary:</p>
+        <div class="table-wrap">
+          <table class="data">
+            <tr><th>Bank</th><td>{{ account.bank_name or "—" }}</td></tr>
+            <tr><th>Account number</th><td><strong>{{ account.account_number or "—" }}</strong></td></tr>
+            <tr><th>Account name</th><td>{{ account.account_name or "—" }}</td></tr>
+            <tr><th>Reference</th><td><code>{{ account.provider_reference }}</code></td></tr>
+          </table>
+        </div>
+        <p class="hint">A confirmed transfer into this account starts your split automatically.</p>
+      {% elif account.status == "failed" %}
+        <p class="muted">
+          {{ account.failure_reason or "HePaid could not create the account." }}
+          You can retry below.
+        </p>
+      {% else %}
+        <p class="muted">HePaid is still setting up the account. You can retry to check the latest status.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if not account or account.status != "active" %}
+    <div class="card form-card">
+      <h2>{{ "Retry account creation" if account else "Create your collection account" }}</h2>
+      <p class="muted">
+        HePaid needs the same BVN or NIN you verified with. It is sent straight to
+        HePaid and is not stored by PaySplit.
+      </p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="id_number">{{ kyc.id_type | upper }}</label>
+          <input id="id_number" type="text" name="id_number" inputmode="numeric"
+                 pattern="[0-9]{11}" maxlength="11" required placeholder="11 digits">
+        </div>
+        <button type="submit" class="btn btn-primary">Create collection account</button>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

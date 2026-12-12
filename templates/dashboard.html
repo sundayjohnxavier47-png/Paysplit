@@ -75,7 +75,21 @@
       {% else %}
         <p class="muted">No collection account yet. Salary pay-ins need one.</p>
       {% endif %}
-      <p class="muted">KYC and the collection account are required before any disbursement.</p>
+
+      {% if not kyc or kyc.status != "approved" %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('kyc.index') }}">
+          {{ "Continue identity verification" if kyc else "Start identity verification" }}
+        </a>
+      {% elif not account %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('kyc.collection_account') }}">
+          Create collection account
+        </a>
+      {% else %}
+        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.collection_account') }}">
+          View collection account
+        </a>
+      {% endif %}
+      <p class="muted" style="margin-top:.75rem">KYC and an active collection account are required before any disbursement.</p>
     </div>
 
     <div class="card">

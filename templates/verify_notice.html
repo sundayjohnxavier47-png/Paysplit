@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block content %}
+  <div class="card auth-card">
+    <h1>Verify your email</h1>
+    <p class="muted">
+      We sent a verification link to <strong>{{ user.email }}</strong>.
+      Open it to unlock the dashboard.
+    </p>
+    <p class="muted">
+      The link expires in 24 hours. If it did not arrive, check your spam folder
+      or resend it below.
+    </p>
+    <form method="post" action="{{ url_for('auth.resend_verification') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary btn-block">Resend verification email</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.logout') }}" style="margin-top:.75rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline btn-block">Log out</button>
+    </form>
+  </div>
+{% endblock %}

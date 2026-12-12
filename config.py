@@ -35,6 +35,20 @@ class Config:
     HEPAID_BASE_URL = os.environ.get("HEPAID_BASE_URL", HEPAID_TEST_URL)
     HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
 
+    # Dojah KYC sandbox. The secret key goes in the Authorization header as-is
+    # (no "Bearer" prefix).
+    DOJAH_BASE_URL = os.environ.get("DOJAH_BASE_URL", "https://sandbox.dojah.io")
+    DOJAH_APP_ID = os.environ.get("DOJAH_APP_ID", "")
+    DOJAH_SECRET_KEY = os.environ.get("DOJAH_PRIVATE_KEY", "")
+    DOJAH_PUBLIC_KEY = os.environ.get("DOJAH_PUBLIC_KEY", "")
+
+    # ZeptoMail SMTP. Sending is skipped with a clear error if these are empty.
+    SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.zeptomail.com")
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "emailapikey")
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_FROM = os.environ.get("SMTP_FROM", "")
+
     # Secret for the token-protected daily job URL. Empty disables the URL.
     CRON_TOKEN = os.environ.get("CRON_TOKEN", "")
 

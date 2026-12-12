@@ -29,17 +29,21 @@ def report(ok, message, fix=""):
 print("\n1. Project files")
 FILES = [
     "app.py", "config.py", "models.py", "auth.py", "dashboard.py", "setup.py",
-    "webhooks.py",
+    "kyc.py", "webhooks.py",
     "services/__init__.py", "services/money.py", "services/ledger.py",
     "services/ports.py", "services/status.py", "services/allocation.py",
     "services/execution.py", "services/splitting.py", "services/scheduler.py",
-    "services/webhooks.py", "services/reconciliation.py",
-    "services/providers/hepaid.py",
+    "services/webhooks.py", "services/reconciliation.py", "services/mailer.py",
+    "services/tokens.py", "services/rate_limit.py",
+    "services/providers/hepaid.py", "services/providers/dojah.py",
     "templates/base.html", "templates/home.html", "templates/login.html",
     "templates/register.html", "templates/dashboard.html",
     "templates/wallets.html", "templates/wallet_form.html",
     "templates/beneficiaries.html", "templates/rule_form.html",
-    "templates/history.html", "reset_db.py",
+    "templates/history.html", "templates/kyc.html",
+    "templates/collection_account.html", "templates/verify_notice.html",
+    "templates/verify_result.html", "templates/forgot_password.html",
+    "templates/reset_password.html", "reset_db.py",
 ]
 for path in FILES:
     exists = os.path.exists(path)
@@ -76,6 +80,10 @@ REQUIRED = [
     "HEPAID_BASE_URL",
     "HEPAID_WEBHOOK_SECRET",
     "CRON_TOKEN",
+    "DOJAH_APP_ID",
+    "DOJAH_PRIVATE_KEY",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
 ]
 for name in REQUIRED:
     value = os.environ.get(name, "")

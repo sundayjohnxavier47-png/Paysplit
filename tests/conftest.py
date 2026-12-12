@@ -22,15 +22,20 @@ from models import (
     User,
     Wallet,
     db,
+    utcnow,
 )
 from services.ports import (
     Bank,
     CollectionAccountResult,
+    KycStartResult,
+    KycStatusResult,
     PaymentProvider,
     ProviderEvent,
     ResolvedAccount,
     TransactionResult,
     TransferResult,
+    VerificationProvider,
+    WebhookVerificationError,
 )
 
 
@@ -117,6 +122,42 @@ class FakePaymentProvider(PaymentProvider):
         )
 
 
+class FakeVerificationProvider(VerificationProvider):
+    """A Dojah double used ONLY in tests."""
+
+    def __init__(self):
+        self.result = KycStartResult(
+            reference="dojah_ref", status="approved",
+            message="Identity and selfie match.",
+        )
+        self.start_calls = []
+        self.error = None
+
+    def start_kyc(self, *, id_type, id_number, selfie_image=None, callback_url=None):
+        self.start_calls.append(
+            {"id_type": id_type, "id_number": id_number, "selfie": selfie_image}
+        )
+        if self.error:
+            raise self.error
+        return self.result
+
+    def get_status(self, reference):
+        return KycStatusResult(reference=reference, status="approved")
+
+    def handle_webhook(self, headers, raw_body):
+        raise WebhookVerificationError("not used in tests")
+
+
+class FakeMailer:
+    """Captures emails so tests can read the one-time link."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, to, subject, body):
+        self.sent.append({"to": to, "subject": subject, "body": body})
+
+
 @pytest.fixture
 def app():
     app = create_app()
@@ -142,10 +183,24 @@ def fake_provider(app):
 
 
 @pytest.fixture
+def fake_verification(app):
+    provider = FakeVerificationProvider()
+    app.extensions["verification_provider"] = provider
+    return provider
+
+
+@pytest.fixture
+def fake_mailer(app):
+    mailer = FakeMailer()
+    app.extensions["mailer"] = mailer
+    return mailer
+
+
+@pytest.fixture
 def make_user(app):
     def _make(
         email="t@t.com", password="longenough1", income=60_000_000,
-        pay_day=25, full_name="Ada Obi",
+        pay_day=25, full_name="Ada Obi", verified=True,
     ):
         user = User(
             email=email,
@@ -153,6 +208,7 @@ def make_user(app):
             expected_income=income,
             pay_day=pay_day,
             full_name=full_name,
+            email_verified_at=utcnow() if verified else None,
         )
         db.session.add(user)
         db.session.commit()

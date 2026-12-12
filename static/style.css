@@ -173,10 +173,12 @@ p { margin: 0 0 .75rem; }
 .field { margin-bottom: 1rem; }
 .field label { display: block; font-weight: 600; margin-bottom: .35rem; }
 .hint { color: var(--muted); font-size: .85rem; margin-top: .25rem; }
-input[type=text], input[type=email], input[type=password], input[type=number], select {
+input[type=text], input[type=email], input[type=password], input[type=number], select,
+input[type=file] {
   width: 100%; padding: .7rem .85rem; border: 1px solid var(--border);
   border-radius: 10px; font: inherit; background: var(--surface); color: var(--text);
 }
+input[type=file] { border-style: dashed; }
 input:focus, select:focus {
   outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, .18);
 }

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Identity verification{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Identity verification</h1>
+      <p class="muted">Dojah checks your BVN or NIN and a live selfie. Required before any money can move.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+  </div>
+
+  {% if kyc %}
+    <div class="card">
+      <h2>Your KYC status</h2>
+      <p>
+        <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+        <span class="muted">
+          {{ kyc.id_type | upper }} ending {{ kyc.id_last4 }}
+        </span>
+      </p>
+      {% if kyc.rejection_reason %}
+        <p class="muted">{{ kyc.rejection_reason }}</p>
+      {% endif %}
+      {% if kyc.status == "approved" %}
+        <p>Your identity is approved. The next step is a dedicated collection account.</p>
+        <a class="btn btn-primary" href="{{ url_for('kyc.collection_account') }}">Go to collection account</a>
+      {% elif kyc.status == "rejected" %}
+        <p class="muted">You can try again with a clearer selfie and the correct number.</p>
+      {% else %}
+        <p class="muted">Verification is still in progress. Check back shortly.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if not kyc or kyc.status != "approved" %}
+    <div class="card form-card">
+      <h2>{{ "Try verification again" if kyc else "Verify your identity" }}</h2>
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="id_type">Identity document</label>
+          <select id="id_type" name="id_type" required>
+            <option value="bvn" {{ 'selected' if kyc and kyc.id_type == 'bvn' }}>BVN</option>
+            <option value="nin" {{ 'selected' if kyc and kyc.id_type == 'nin' }}>NIN</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="id_number">BVN or NIN</label>
+          <input id="id_number" type="text" name="id_number" inputmode="numeric"
+                 pattern="[0-9]{11}" maxlength="11" required placeholder="11 digits">
+          <div class="hint">This is sent to Dojah and is never stored by PaySplit.</div>
+        </div>
+
+        <div class="field">
+          <label for="selfie">Selfie</label>
+          <input id="selfie" type="file" name="selfie" accept="image/jpeg,image/png" capture="user" required>
+          <div class="hint">JPG or PNG, under 5 MB. A clear, well-lit face works best.</div>
+        </div>
+
+        <div class="row">
+          <button type="submit" class="btn btn-primary">Verify with Dojah</button>
+          <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

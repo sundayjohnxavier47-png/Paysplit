@@ -154,8 +154,10 @@ class PaymentProvider(ABC):
 
 class VerificationProvider(ABC):
     @abstractmethod
-    def start_kyc(self, *, id_type, id_number, callback_url=None) -> KycStartResult:
-        """Start a BVN/NIN + liveness check."""
+    def start_kyc(
+        self, *, id_type, id_number, selfie_image=None, callback_url=None
+    ) -> KycStartResult:
+        """Run a BVN/NIN check plus a liveness/selfie check."""
 
     @abstractmethod
     def get_status(self, reference: str) -> KycStatusResult:

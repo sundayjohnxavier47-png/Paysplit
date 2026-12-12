@@ -1,4 +1,4 @@
-from models import Beneficiary, Disbursement, Rule, User, Wallet
+from models import Beneficiary, Disbursement, Rule, User, Wallet, db, utcnow
 from services import ledger
 from services.ports import ProviderError, ResolvedAccount
 
@@ -8,6 +8,11 @@ def register_and_login(client, email="b@b.com", password="longenough1", full_nam
         "/register",
         data={"email": email, "password": password, "full_name": full_name},
     )
+    # Registration sends a verification email. Tests skip the inbox and mark
+    # the address verified so they can reach the dashboard.
+    user = User.query.filter_by(email=email).one()
+    user.email_verified_at = utcnow()
+    db.session.commit()
     return client.post("/login", data={"email": email, "password": password})
 
 

@@ -62,6 +62,46 @@ Next:
 5. Percentages round down to whole kobo; the remainder stays in the collection
    account and is never silently moved.
 
+## Phase 3 — KYC, collection account, email verification, password reset (done)
+
+Built:
+
+- `services/providers/dojah.py`: Dojah sandbox adapter. It runs a liveness
+  check and a BVN/NIN selfie match, using Dojah's raw secret key and `AppId`
+  headers. Statuses are normalised to approved/rejected.
+- KYC page: BVN or NIN plus a selfie upload. Only the type, last four digits,
+  provider reference and decision are stored; the number and image are
+  discarded after the provider call.
+- Collection-account page: requires approved KYC, asks for the BVN/NIN again,
+  and calls HePaid's virtual-account endpoint. The number is not stored.
+- `services/mailer.py` (ZeptoMail SMTP), `services/tokens.py` (hashed one-time
+  links), and `services/rate_limit.py`.
+- Email verification before the dashboard, resend verification, forgot
+  password and reset password.
+- Tests for the Dojah adapter, KYC gating, no-ID-storage, collection account,
+  verification links, password reset and login rate limiting.
+
+Tests: 117 passing.
+
+Next:
+
+- Phase 4: in-app and email notifications, receipts, CSV statements,
+  filterable/paginated history, audit log and user data export.
+
+### Key design decision in plain English
+
+1. KYC and the collection account are two separate steps so the full BVN/NIN
+   never has to be stored: it is used once for verification and once for the
+   bank account, then forgotten.
+2. Dojah's synchronous sandbox calls return an approved/rejected decision, so
+   the app does not need to poll or fake a webhook.
+3. One-time links are random tokens; only their SHA-256 hash is stored, so a
+   database leak cannot be used to reset an account.
+4. Unverified users can log in but cannot open the dashboard or move money.
+5. Auth endpoints have a simple in-process rate limit, which is enough for the
+   single-worker deployment.
+
+
 
 ### Key design decision in plain English
 
