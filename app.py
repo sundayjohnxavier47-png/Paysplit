@@ -2,7 +2,16 @@ import hmac
 import os
 
 import click
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import text
 
@@ -15,6 +24,7 @@ from config import Config
 from models import db
 from services.mailer import SmtpMailer
 from services.money import naira, plain_naira
+from services.notifications import unread_count
 from services.providers.dojah import DojahVerificationProvider
 from services.providers.hepaid import HePaidPaymentProvider
 from services.rate_limit import RateLimiter
@@ -61,6 +71,12 @@ def create_app():
 
     app.jinja_env.filters["naira"] = naira
     app.jinja_env.filters["plain_naira"] = plain_naira
+
+    @app.context_processor
+    def inject_unread_notifications():
+        if "user_id" in session:
+            return {"unread_notifications": unread_count(session["user_id"])}
+        return {"unread_notifications": 0}
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)

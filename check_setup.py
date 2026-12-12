@@ -34,7 +34,8 @@ FILES = [
     "services/ports.py", "services/status.py", "services/allocation.py",
     "services/execution.py", "services/splitting.py", "services/scheduler.py",
     "services/webhooks.py", "services/reconciliation.py", "services/mailer.py",
-    "services/tokens.py", "services/rate_limit.py",
+    "services/tokens.py", "services/rate_limit.py", "services/audit.py",
+    "services/notifications.py",
     "services/providers/hepaid.py", "services/providers/dojah.py",
     "templates/base.html", "templates/home.html", "templates/login.html",
     "templates/register.html", "templates/dashboard.html",
@@ -43,7 +44,9 @@ FILES = [
     "templates/history.html", "templates/kyc.html",
     "templates/collection_account.html", "templates/verify_notice.html",
     "templates/verify_result.html", "templates/forgot_password.html",
-    "templates/reset_password.html", "reset_db.py",
+    "templates/reset_password.html", "templates/notifications.html",
+    "templates/transaction_detail.html", "templates/receipt.html",
+    "reset_db.py",
 ]
 for path in FILES:
     exists = os.path.exists(path)

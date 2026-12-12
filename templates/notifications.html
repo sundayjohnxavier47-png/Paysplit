@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Notifications</h1>
+      <p class="muted">Logins, KYC decisions, split results and transfer problems.</p>
+    </div>
+    <div class="row">
+      {% if unread_notifications %}
+        <form method="post" action="{{ url_for('dashboard.mark_notifications_read') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary">Mark all as read</button>
+        </form>
+      {% endif %}
+      <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    </div>
+  </div>
+
+  {% if rows %}
+    {% for row in rows %}
+      <div class="card notification {{ 'unread' if row.read_at is none }}">
+        <div class="row between">
+          <h2>{{ row.title }}</h2>
+          <span class="badge badge-{{ 'pending' if row.read_at is none else 'active' }}">
+            {{ "New" if row.read_at is none else "Read" }}
+          </span>
+        </div>
+        <p class="muted">{{ row.created_at.strftime("%d %b %Y, %H:%M") }} · {{ row.kind }}</p>
+        <p>{{ row.body }}</p>
+        <div class="row">
+          {% if row.link %}
+            <a class="btn btn-outline btn-sm" href="{{ row.link }}">Open</a>
+          {% endif %}
+          {% if row.email_status %}
+            <span class="hint">Email: {{ row.email_status | replace("_", " ") }}</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="card empty">
+      <p>No notifications yet.</p>
+    </div>
+  {% endif %}
+{% endblock %}

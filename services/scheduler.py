@@ -10,9 +10,11 @@ from datetime import datetime, timezone
 from apscheduler.schedulers.background import BackgroundScheduler
 from flask import current_app
 
-from models import User, db
+from models import SplitRun, User, db
 from services import ledger
 from services.execution import can_disburse, execute_split
+from services.money import naira
+from services.notifications import notify
 from services.splitting import current_cycle
 
 _lock = threading.Lock()
@@ -27,11 +29,34 @@ def run_due_splits():
     results = []
 
     for user in User.query.all():
-        if not user.rules or now.day < user.pay_day:
+        if not user.rules:
             continue
         if not can_disburse(user):
             continue
-        if ledger.collection_balance(user.id) <= 0:
+        balance = ledger.collection_balance(user.id)
+        if balance <= 0:
+            continue
+
+        # One "upcoming" reminder, the day before pay day.
+        if user.pay_day == now.day + 1:
+            already_notified = SplitRun.query.filter_by(
+                user_id=user.id, cycle=cycle
+            ).first()
+            if already_notified is None:
+                notify(
+                    user,
+                    "upcoming_split",
+                    "Upcoming split tomorrow",
+                    "Your PaySplit is due tomorrow (day {}). "
+                    "The collection account has {} waiting.".format(
+                        user.pay_day, naira(balance)
+                    ),
+                    link="/dashboard",
+                    email=True,
+                    dedupe_key="upcoming:{}:{}".format(user.id, cycle),
+                )
+
+        if now.day < user.pay_day:
             continue
         try:
             summary = execute_split(user, provider, cycle=cycle, trigger="scheduled")

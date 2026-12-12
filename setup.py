@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 
 from auth import current_user, login_required
 from models import Beneficiary, Disbursement, LedgerEntry, Rule, Wallet, db, utcnow
-from services import ledger
+from services import audit, ledger
 from services.money import parse_decimal
 from services.ports import ProviderError, ProviderUnavailable
 from services.splitting import next_priority, parse_rule_form, rule_to_form
@@ -67,6 +67,7 @@ def wallets():
             wallet = Wallet(user_id=user.id, name=name, target_amount=target)
             db.session.add(wallet)
             db.session.commit()
+            audit.log(user, "wallet_created", "wallet", wallet.id)
             flash("Savings wallet created.")
             return redirect(url_for("setup.wallets"))
 
@@ -97,6 +98,7 @@ def edit_wallet(wallet_id):
             wallet.name = name
             wallet.target_amount = target
             db.session.commit()
+            audit.log(user, "wallet_updated", "wallet", wallet.id)
             flash("Wallet updated.")
             return redirect(url_for("setup.wallets"))
         values = request.form
@@ -124,8 +126,10 @@ def delete_wallet(wallet_id):
     if _wallet_is_used(wallet) or ledger.wallet_balance(wallet) != 0:
         flash("That wallet has a rule or history, so it cannot be deleted. Pause its rule first.")
         return redirect(url_for("setup.wallets"))
+    wallet_id = wallet.id
     db.session.delete(wallet)
     db.session.commit()
+    audit.log(user, "wallet_deleted", "wallet", wallet_id)
     flash("Wallet deleted.")
     return redirect(url_for("setup.wallets"))
 
@@ -183,6 +187,9 @@ def beneficiaries():
                     )
                     db.session.add(beneficiary)
                     db.session.commit()
+                    audit.log(
+                        user, "beneficiary_created", "beneficiary", beneficiary.id
+                    )
                     flash("Beneficiary verified and saved.")
                     return redirect(url_for("setup.beneficiaries"))
 
@@ -211,8 +218,10 @@ def delete_beneficiary(beneficiary_id):
     if _beneficiary_is_used(beneficiary):
         flash("That beneficiary has a rule or history, so it cannot be deleted.")
         return redirect(url_for("setup.beneficiaries"))
+    beneficiary_id = beneficiary.id
     db.session.delete(beneficiary)
     db.session.commit()
+    audit.log(user, "beneficiary_deleted", "beneficiary", beneficiary_id)
     flash("Beneficiary deleted.")
     return redirect(url_for("setup.beneficiaries"))
 
@@ -228,8 +237,10 @@ def new_rule():
         if error:
             flash(error)
         else:
-            db.session.add(Rule(user_id=user.id, **data))
+            rule = Rule(user_id=user.id, **data)
+            db.session.add(rule)
             db.session.commit()
+            audit.log(user, "rule_created", "rule", rule.id)
             flash("Rule added.")
             return redirect(url_for("dashboard.index"))
         values = request.form
@@ -265,6 +276,7 @@ def edit_rule(rule_id):
             for key, value in data.items():
                 setattr(rule, key, value)
             db.session.commit()
+            audit.log(user, "rule_updated", "rule", rule.id)
             flash("Rule updated.")
             return redirect(url_for("dashboard.index"))
         values = request.form
@@ -287,6 +299,9 @@ def toggle_rule(rule_id):
     rule = Rule.query.filter_by(id=rule_id, user_id=user.id).first_or_404()
     rule.active = not rule.active
     db.session.commit()
+    audit.log(
+        user, "rule_activated" if rule.active else "rule_paused", "rule", rule.id
+    )
     flash("Rule {}.".format("activated" if rule.active else "paused"))
     return redirect(url_for("dashboard.index"))
 
@@ -296,9 +311,11 @@ def toggle_rule(rule_id):
 def delete_rule(rule_id):
     user = current_user()
     rule = Rule.query.filter_by(id=rule_id, user_id=user.id).first_or_404()
+    rule_id = rule.id
     # Keep the payment history; the stored destination snapshot still explains it.
-    Disbursement.query.filter_by(rule_id=rule.id).update({"rule_id": None})
+    Disbursement.query.filter_by(rule_id=rule_id).update({"rule_id": None})
     db.session.delete(rule)
     db.session.commit()
+    audit.log(user, "rule_deleted", "rule", rule_id)
     flash("Rule deleted.")
     return redirect(url_for("dashboard.index"))

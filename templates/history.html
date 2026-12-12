@@ -6,7 +6,47 @@
       <h1>History</h1>
       <p class="muted">Salary pay-ins and every rule payment, newest first.</p>
     </div>
-    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    <div class="row">
+      <a class="btn btn-outline" href="{{ url_for('dashboard.statement_csv', status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Download CSV</a>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.export_json') }}">Export my data</a>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Filter</h2>
+    <form method="get" class="filter-form">
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">All statuses</option>
+          {% for value in ["pending", "success", "failed", "retrying", "skipped"] %}
+            <option value="{{ value }}" {{ 'selected' if filters.get('status') == value }}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="cycle">Month</label>
+        <select id="cycle" name="cycle">
+          <option value="">All months</option>
+          {% for value in cycles %}
+            <option value="{{ value }}" {{ 'selected' if filters.get('cycle') == value }}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="destination">Destination</label>
+        <select id="destination" name="destination">
+          <option value="">All destinations</option>
+          <option value="wallet" {{ 'selected' if filters.get('destination') == 'wallet' }}>Savings wallet</option>
+          <option value="beneficiary" {{ 'selected' if filters.get('destination') == 'beneficiary' }}>Bank beneficiary</option>
+        </select>
+      </div>
+      <div class="field filter-actions">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a class="btn btn-outline" href="{{ url_for('dashboard.history') }}">Clear</a>
+      </div>
+    </form>
   </div>
 
   <div class="card">
@@ -55,6 +95,7 @@
             <th class="num">Paid</th>
             <th>Status</th>
             <th>Detail</th>
+            <th>Actions</th>
           </tr>
           {% for item in disbursements %}
             <tr>
@@ -76,14 +117,32 @@
                 {% endif %}
               </td>
               <td class="muted">{{ item.failure_reason or "" }}</td>
+              <td>
+                <div class="actions">
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">View</a>
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.receipt', disbursement_id=item.id) }}">Receipt</a>
+                </div>
+              </td>
             </tr>
           {% endfor %}
         </table>
       </div>
+
+      {% if pagination.pages > 1 %}
+        <nav class="pagination" aria-label="History pages">
+          {% if pagination.has_prev %}
+            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.prev_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Previous</a>
+          {% endif %}
+          <span class="muted">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+          {% if pagination.has_next %}
+            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.next_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Next</a>
+          {% endif %}
+        </nav>
+      {% endif %}
     {% else %}
       <div class="empty">
-        <p>No rule payments yet.</p>
-        <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">Go to the dashboard</a>
+        <p>No payments match these filters.</p>
+        <a class="btn btn-outline" href="{{ url_for('dashboard.history') }}">Clear filters</a>
       </div>
     {% endif %}
   </div>

@@ -13,8 +13,9 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import User, db, utcnow
-from services import tokens
+from services import audit, tokens
 from services.mailer import MailNotConfigured
+from services.notifications import notify
 
 bp = Blueprint("auth", __name__)
 
@@ -122,6 +123,7 @@ def register():
             )
             db.session.add(user)
             db.session.commit()
+            audit.log(user, "account_created", detail="email sign-up")
 
             sent = _send_verification(user)
             session.clear()
@@ -149,6 +151,17 @@ def login():
         if user and check_password_hash(user.password_hash, password):
             session.clear()
             session["user_id"] = user.id
+            audit.log(user, "login", detail="password login")
+            notify(
+                user,
+                "login",
+                "New login to PaySplit",
+                "Your PaySplit account was just logged into from {}.".format(
+                    request.remote_addr or "an unknown address"
+                ),
+                link="/notifications",
+                email=True,
+            )
             if user.email_verified_at is None:
                 flash("Please verify your email address first.")
                 return redirect(url_for("auth.verify_email_notice"))
@@ -186,6 +199,15 @@ def verify_email(token):
     user = db.session.get(User, row.user_id)
     user.email_verified_at = utcnow()
     db.session.commit()
+    audit.log(user, "email_verified")
+    notify(
+        user,
+        "email_verified",
+        "Email verified",
+        "Your email address is verified. You can now use the dashboard.",
+        link="/dashboard",
+        dedupe_key="email_verified:{}".format(user.id),
+    )
 
     return render_template(
         "verify_result.html",
@@ -247,6 +269,7 @@ def reset_password(token):
         user = db.session.get(User, row.user_id)
         user.password_hash = generate_password_hash(password)
         db.session.commit()
+        audit.log(user, "password_reset")
         flash("Password changed. Please log in.")
         return redirect(url_for("auth.login"))
 

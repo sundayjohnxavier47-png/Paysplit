@@ -10,6 +10,8 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 
 from auth import current_user, login_required
 from models import CollectionAccount, KycRecord, db
+from services import audit
+from services.notifications import notify
 from services.ports import ProviderError, ProviderUnavailable
 
 bp = Blueprint("kyc", __name__)
@@ -86,7 +88,7 @@ def index():
                 status = result.status if result.status in (
                     "approved", "rejected", "in_review", "pending"
                 ) else "pending"
-                _save_kyc(
+                record = _save_kyc(
                     user,
                     id_type,
                     id_number,
@@ -94,11 +96,38 @@ def index():
                     reference=result.reference,
                     reason=result.message if status == "rejected" else None,
                 )
+                audit.log(user, "kyc_" + status, "kyc_record", record.id)
                 if status == "approved":
+                    notify(
+                        user,
+                        "kyc_approved",
+                        "Identity approved",
+                        "Your KYC is approved. Create your collection account next.",
+                        link="/collection-account",
+                        email=True,
+                        dedupe_key="kyc:{}:approved".format(record.id),
+                    )
                     flash("Identity approved. You can now create your collection account.")
                 elif status == "rejected":
+                    notify(
+                        user,
+                        "kyc_rejected",
+                        "Identity verification rejected",
+                        result.message or "Your identity verification was rejected.",
+                        link="/kyc",
+                        email=True,
+                        dedupe_key="kyc:{}:rejected".format(record.id),
+                    )
                     flash(result.message or "Identity verification was rejected.")
                 else:
+                    notify(
+                        user,
+                        "kyc_in_review",
+                        "Identity verification in progress",
+                        "Your KYC check is still in progress.",
+                        link="/kyc",
+                        dedupe_key="kyc:{}:{}".format(record.id, status),
+                    )
                     flash("Verification is still in progress. Please check back shortly.")
                 return redirect(url_for("kyc.index"))
 
@@ -155,7 +184,20 @@ def collection_account():
                     account.account_number = first.account_number
 
                 db.session.commit()
+                audit.log(
+                    user, "collection_account_" + result.status,
+                    "collection_account", account.id,
+                )
                 if result.status == "active":
+                    notify(
+                        user,
+                        "collection_account_ready",
+                        "Collection account ready",
+                        "Your HePaid collection account is active. Salary can be paid into it.",
+                        link="/collection-account",
+                        email=True,
+                        dedupe_key="collection:{}:active".format(account.id),
+                    )
                     flash("Collection account created. Salary can now be paid into it.")
                 elif result.status == "failed":
                     flash("HePaid could not create the account. You can try again.")

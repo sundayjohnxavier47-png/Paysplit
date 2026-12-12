@@ -30,6 +30,10 @@
           <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('setup.') and 'wallet' in request.endpoint }}">Wallets</a>
           <a href="{{ url_for('setup.beneficiaries') }}" class="{{ 'active' if request.endpoint and 'beneficiar' in request.endpoint }}">Beneficiaries</a>
           <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if request.endpoint == 'dashboard.history' }}">History</a>
+          <a href="{{ url_for('dashboard.notifications') }}" class="{{ 'active' if request.endpoint == 'dashboard.notifications' }}">
+            Notifications
+            {% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}
+          </a>
           <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-ghost btn-sm">Log out</button>

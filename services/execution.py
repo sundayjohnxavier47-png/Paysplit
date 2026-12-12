@@ -13,6 +13,7 @@ from models import Disbursement, SplitRun, db, utcnow
 from services import ledger
 from services.allocation import allocate
 from services.money import naira
+from services.notifications import notify
 from services.ports import ProviderError, ProviderUnavailable
 from services.splitting import current_cycle, rule_amount
 
@@ -116,7 +117,10 @@ def execute_split(
             _settle(user, run, provider, item)
 
     _finish_run(run)
-    return _summary(run)
+    summary = _summary(run)
+    if not summary.already_ran:
+        _notify_split(user, summary)
+    return summary
 
 
 def _get_or_create_run(user, cycle, trigger, base_amount):
@@ -299,6 +303,64 @@ def apply_transfer_status(user, item, status, failure_reason=None, fee=0):
     db.session.commit()
     if run is not None:
         _finish_run(run)
+
+    if status in ("failed", "retrying"):
+        title = "Transfer failed" if status == "failed" else "Transfer is retrying"
+        body = "{} to {}. {}".format(
+            naira(item.amount),
+            item.destination_name,
+            reason or "The provider has not confirmed the transfer yet.",
+        )
+        notify(
+            item.user,
+            "transfer_" + status,
+            title,
+            body,
+            link="/history",
+            email=True,
+            dedupe_key="transfer:{}:{}:{}".format(item.id, status, attempt),
+        )
+
+
+def _notify_split(user, summary):
+    run = summary.run
+    if run.status == "completed":
+        title = "Split completed"
+    elif run.status == "failed":
+        title = "Split failed"
+    else:
+        title = "Split partly completed"
+
+    body = "{} payment(s) totalling {} for {}.".format(
+        summary.paid, naira(summary.moved), run.cycle
+    )
+    if summary.skipped:
+        body += " {} rule(s) were skipped.".format(summary.skipped)
+    if summary.partial:
+        body += " {} rule(s) were only partly paid.".format(summary.partial)
+    if summary.problems:
+        body += " {} payment(s) need attention.".format(summary.problems)
+
+    notify(
+        user,
+        "split_executed",
+        title,
+        body,
+        link="/history",
+        email=True,
+        dedupe_key="split:{}".format(run.id),
+    )
+    if summary.skipped or summary.partial:
+        notify(
+            user,
+            "insufficient_funds",
+            "Some rules were not fully paid",
+            "There was not enough money in the collection account to pay every rule in full. "
+            + body,
+            link="/history",
+            email=True,
+            dedupe_key="split:{}:insufficient".format(run.id),
+        )
 
 
 def _ref(run, item, kind, attempt):

@@ -224,6 +224,29 @@ code { font-size: .875em; background: var(--bg); border: 1px solid var(--border)
   padding: 1.5rem 1rem; border-top: 1px solid var(--border);
 }
 
+/* ---------- phase 4: filters, notifications, receipts ---------- */
+.nav-count {
+  display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem;
+  padding: 0 .3rem; border-radius: 999px; background: var(--danger);
+  color: #fff; font-size: .72rem; font-weight: 800; margin-left: .25rem;
+}
+.filter-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 1rem; align-items: end;
+}
+.filter-form .field { margin-bottom: .5rem; }
+.filter-actions { display: flex; gap: .5rem; align-items: center; }
+.pagination { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; flex-wrap: wrap; }
+.notification.unread { border-left: 4px solid var(--primary); }
+.receipt { max-width: 760px; }
+h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
+
+@media print {
+  .topbar, .footer, .page-head .row, .skip-link { display: none !important; }
+  body { background: #fff; color: #000; }
+  .card { box-shadow: none; border-color: #ccc; }
+}
+
 @media (max-width: 600px) {
   .hero { padding: 3rem 0; }
   h1 { font-size: 1.5rem; }

@@ -101,6 +101,46 @@ Next:
 5. Auth endpoints have a simple in-process rate limit, which is enough for the
    single-worker deployment.
 
+## Phase 4 — notifications, history, receipts, statements, audit, export (done)
+
+Built:
+
+- `services/notifications.py`: every notification is written in-app first, then
+  emailed if the user is verified. A dedupe key stops the same split or transfer
+  creating duplicate messages.
+- Notifications for new login, KYC decisions, split results, insufficient
+  funds, failed/retrying transfers and an upcoming pay day.
+- `services/audit.py`: audit rows for logins, KYC, collection accounts,
+  wallet/beneficiary/rule changes, plan changes and manual splits. Sensitive
+  numbers are never put in the detail.
+- Filterable, paginated history with transaction detail, HTML receipts,
+  CSV statements and a JSON export of the user's own data.
+- Notifications page with unread badge and mark-all-read.
+- Tests for notifications, audit, filters, pagination, CSV, export, receipts
+  and per-user access control.
+
+Tests: 135 passing.
+
+Next:
+
+- Phase 5: deploy to Render, configure provider webhooks, run the real HePaid
+  and Dojah sandboxes end to end, rewrite README, finalise TOOL_CHOICES and
+  write the demo script.
+
+### Key design decision in plain English
+
+1. A notification is always saved in-app first, so a broken SMTP server never
+   loses the message.
+2. A dedupe key makes notification creation idempotent, just like the ledger
+   references and provider event ids.
+3. Audit rows record who did what, when and from which IP, but never the BVN,
+   NIN, selfie, token or secret.
+4. History reads from disbursements, while the ledger remains the source of
+   truth for money; the detail page shows both.
+5. Exports contain only the logged-in user's own records and never the password
+   hash or anyone else's data.
+
+
 
 
 ### Key design decision in plain English

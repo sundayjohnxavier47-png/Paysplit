@@ -1,11 +1,24 @@
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    Response,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from sqlalchemy import func
 from werkzeug.security import check_password_hash
 
 from auth import current_user, login_required
-from models import Disbursement, PayIn, db
-from services import ledger
+from models import Disbursement, LedgerTransaction, Notification, PayIn, db, utcnow
+from services import audit, ledger
 from services.execution import SplitNotAllowed, can_disburse, execute_split
 from services.money import naira, parse_decimal
 from services.splitting import allocated_total, current_cycle, rule_amount
@@ -20,6 +33,21 @@ def _next_pay_day(user):
     if candidate < today:
         candidate = (candidate.replace(day=1) + timedelta(days=32)).replace(day=day)
     return candidate
+
+
+def _filtered_disbursements(user, args):
+    query = Disbursement.query.filter_by(user_id=user.id)
+    status = (args.get("status") or "").strip()
+    cycle = (args.get("cycle") or "").strip()
+    destination = (args.get("destination") or "").strip()
+
+    if status in ("pending", "success", "failed", "retrying", "skipped"):
+        query = query.filter_by(status=status)
+    if cycle:
+        query = query.filter_by(cycle=cycle)
+    if destination in ("wallet", "beneficiary"):
+        query = query.filter_by(destination_type=destination)
+    return query
 
 
 @bp.route("/dashboard")
@@ -70,6 +98,7 @@ def update_plan():
     user.expected_income = income_kobo
     user.pay_day = int(pay_day_raw)
     db.session.commit()
+    audit.log(user, "plan_updated", "user", user.id)
     flash("Plan saved.")
     return redirect(url_for("dashboard.index"))
 
@@ -103,6 +132,7 @@ def run_split_now():
         current_app.logger.exception("Manual split failed for user %s", user.id)
         flash("Something went wrong. No payment was made twice; please try again.")
     else:
+        audit.log(user, "split_run_manual", "split_run", summary.run.id)
         if summary.already_ran:
             flash("The split for {} has already run.".format(summary.run.cycle))
         else:
@@ -125,19 +155,224 @@ def run_split_now():
 @login_required
 def history():
     user = current_user()
-    disbursements = (
-        Disbursement.query.filter_by(user_id=user.id)
-        .order_by(Disbursement.created_at.desc(), Disbursement.id.desc())
-        .limit(200)
-        .all()
-    )
+    page = max(request.args.get("page", 1, type=int), 1)
+    pagination = _filtered_disbursements(user, request.args).order_by(
+        Disbursement.created_at.desc(), Disbursement.id.desc()
+    ).paginate(page=page, per_page=20, error_out=False)
+
     pay_ins = (
         PayIn.query.filter_by(user_id=user.id)
         .order_by(PayIn.created_at.desc(), PayIn.id.desc())
-        .limit(50)
+        .limit(10)
         .all()
     )
-    moved = sum(item.amount for item in disbursements if item.status == "success")
+    total = db.session.query(func.coalesce(func.sum(Disbursement.amount), 0)).filter(
+        Disbursement.user_id == user.id, Disbursement.status == "success"
+    ).scalar()
+    cycles = [
+        row[0]
+        for row in db.session.query(Disbursement.cycle)
+        .filter(Disbursement.user_id == user.id)
+        .distinct()
+        .order_by(Disbursement.cycle.desc())
+        .all()
+    ]
+    filters = {
+        "status": request.args.get("status", ""),
+        "cycle": request.args.get("cycle", ""),
+        "destination": request.args.get("destination", ""),
+    }
     return render_template(
-        "history.html", disbursements=disbursements, pay_ins=pay_ins, total=moved
+        "history.html",
+        pagination=pagination,
+        disbursements=pagination.items,
+        pay_ins=pay_ins,
+        total=int(total),
+        cycles=cycles,
+        filters=filters,
     )
+
+
+@bp.route("/disbursements/<int:disbursement_id>")
+@login_required
+def disbursement_detail(disbursement_id):
+    user = current_user()
+    item = Disbursement.query.filter_by(
+        id=disbursement_id, user_id=user.id
+    ).first_or_404()
+    pattern = "split:{}:%:{}:%".format(item.split_run_id, item.id)
+    ledger_transactions = (
+        LedgerTransaction.query.filter(
+            LedgerTransaction.user_id == user.id,
+            LedgerTransaction.reference.like(pattern),
+        )
+        .order_by(LedgerTransaction.id)
+        .all()
+    )
+    return render_template(
+        "transaction_detail.html",
+        item=item,
+        ledger_transactions=ledger_transactions,
+    )
+
+
+@bp.route("/disbursements/<int:disbursement_id>/receipt")
+@login_required
+def receipt(disbursement_id):
+    user = current_user()
+    item = Disbursement.query.filter_by(
+        id=disbursement_id, user_id=user.id
+    ).first_or_404()
+    return render_template("receipt.html", item=item, user=user)
+
+
+@bp.route("/statements.csv")
+@login_required
+def statement_csv():
+    user = current_user()
+    items = _filtered_disbursements(user, request.args).order_by(
+        Disbursement.created_at.desc(), Disbursement.id.desc()
+    ).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "Date (UTC)", "Cycle", "Destination", "Type", "Requested (kobo)",
+            "Paid (kobo)", "Status", "Outcome", "Reference", "Note",
+        ]
+    )
+    for item in items:
+        writer.writerow(
+            [
+                item.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                item.cycle,
+                item.destination_name,
+                item.destination_type,
+                item.desired_amount,
+                item.amount,
+                item.status,
+                item.outcome,
+                item.provider_reference or "",
+                item.failure_reason or "",
+            ]
+        )
+
+    response = Response(output.getvalue(), mimetype="text/csv")
+    response.headers["Content-Disposition"] = (
+        "attachment; filename=paysplit-statement.csv"
+    )
+    return response
+
+
+@bp.route("/export.json")
+@login_required
+def export_json():
+    user = current_user()
+    data = {
+        "exported_at": utcnow().isoformat(),
+        "user": {
+            "email": user.email,
+            "full_name": user.full_name,
+            "expected_income_kobo": user.expected_income,
+            "pay_day": user.pay_day,
+            "email_verified": user.email_verified_at is not None,
+        },
+        "wallets": [
+            {
+                "name": wallet.name,
+                "target_amount_kobo": wallet.target_amount,
+                "balance_kobo": ledger.wallet_balance(wallet),
+            }
+            for wallet in user.wallets
+        ],
+        "beneficiaries": [
+            {
+                "name": beneficiary.name,
+                "bank_code": beneficiary.bank_code,
+                "bank_name": beneficiary.bank_name,
+                "account_number": beneficiary.account_number,
+                "account_name": beneficiary.account_name,
+            }
+            for beneficiary in user.beneficiaries
+        ],
+        "rules": [
+            {
+                "priority": rule.priority,
+                "active": rule.active,
+                "split_type": rule.split_type,
+                "value": rule.value,
+                "wallet": rule.wallet.name if rule.wallet else None,
+                "beneficiary": rule.beneficiary.name if rule.beneficiary else None,
+            }
+            for rule in user.rules
+        ],
+        "pay_ins": [
+            {
+                "reference": pay_in.provider_reference,
+                "amount_kobo": pay_in.amount,
+                "sender": pay_in.sender_name,
+                "paid_at": pay_in.paid_at.isoformat() if pay_in.paid_at else None,
+            }
+            for pay_in in user.pay_ins
+        ],
+        "disbursements": [
+            {
+                "date": item.created_at.isoformat(),
+                "cycle": item.cycle,
+                "destination": item.destination_name,
+                "type": item.destination_type,
+                "desired_amount_kobo": item.desired_amount,
+                "amount_kobo": item.amount,
+                "status": item.status,
+                "outcome": item.outcome,
+                "reference": item.provider_reference,
+                "note": item.failure_reason,
+            }
+            for item in Disbursement.query.filter_by(user_id=user.id)
+            .order_by(Disbursement.id)
+            .all()
+        ],
+        "notifications": [
+            {
+                "kind": row.kind,
+                "title": row.title,
+                "body": row.body,
+                "created_at": row.created_at.isoformat(),
+                "read": row.read_at is not None,
+            }
+            for row in Notification.query.filter_by(user_id=user.id)
+            .order_by(Notification.id)
+            .all()
+        ],
+    }
+    response = jsonify(data)
+    response.headers["Content-Disposition"] = (
+        "attachment; filename=paysplit-export.json"
+    )
+    return response
+
+
+@bp.route("/notifications")
+@login_required
+def notifications():
+    user = current_user()
+    rows = (
+        Notification.query.filter_by(user_id=user.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(100)
+        .all()
+    )
+    return render_template("notifications.html", rows=rows)
+
+
+@bp.route("/notifications/read", methods=["POST"])
+@login_required
+def mark_notifications_read():
+    user = current_user()
+    Notification.query.filter_by(user_id=user.id, read_at=None).update(
+        {"read_at": utcnow()}
+    )
+    db.session.commit()
+    flash("Notifications marked as read.")
+    return redirect(url_for("dashboard.notifications"))

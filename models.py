@@ -352,12 +352,18 @@ class Notification(db.Model):
     body = db.Column(db.Text, nullable=False, default="")
     channel = db.Column(db.String(20), nullable=False, default="in_app")  # in_app/email
     link = db.Column(db.String(300))
+    # Stops the same split/transfer event creating duplicate notifications.
+    dedupe_key = db.Column(db.String(120))
     read_at = db.Column(db.DateTime)
     sent_at = db.Column(db.DateTime)
     email_status = db.Column(db.String(20))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     user = db.relationship("User", back_populates="notifications")
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "dedupe_key", name="one_notification_per_key"),
+    )
 
 
 class AuditLog(db.Model):
