@@ -350,6 +350,18 @@ def test_the_csp_nonce_matches_the_script_tags(client):
     assert "onsubmit=" not in response.get_data(as_text=True)
 
 
+def test_the_csp_nonce_is_different_on_every_request(client):
+    import re
+
+    def nonce_of(path):
+        header = client.get(path).headers["Content-Security-Policy"]
+        return re.search(r"'nonce-([^']+)'", header).group(1)
+
+    first = nonce_of("/login")
+    second = nonce_of("/login")
+    assert first and second and first != second
+
+
 def test_session_is_time_limited(client, make_user):
     import datetime
     from flask import session
@@ -386,3 +398,16 @@ def test_an_oversized_upload_gets_a_friendly_message(client, app, make_user):
     assert response.headers["Location"].endswith("/kyc")
     follow = client.get("/kyc")
     assert b"too large" in follow.data
+
+
+def test_an_oversized_webhook_body_gets_a_plain_413(client, app):
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+    big = b"x" * (app.config["MAX_CONTENT_LENGTH"] + 1)
+
+    response = client.post(
+        "/webhooks/hepaid", data=big, content_type="application/octet-stream"
+    )
+
+    # A provider gets a status code to retry on, not an HTML redirect.
+    assert response.status_code == 413
+    assert response.get_json() == {"error": "payload too large"}

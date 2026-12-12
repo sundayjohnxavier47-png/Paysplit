@@ -8,6 +8,7 @@ from flask import (
     abort,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -109,6 +110,9 @@ def create_app():
         # The body is capped before it is read. Say so in the app's own words
         # rather than showing a bare error page. Redirect to a known page, never
         # to the Referer header, which a client controls.
+        if request.path.startswith("/webhooks/"):
+            # A provider caller wants a status code, not an HTML redirect.
+            return jsonify({"error": "payload too large"}), 413
         flash("That upload is too large. A selfie must be smaller than 5 MB.")
         if "user_id" in session:
             return redirect(url_for("kyc.index")), 303

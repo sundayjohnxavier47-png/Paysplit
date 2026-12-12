@@ -234,5 +234,11 @@ Built:
 - A regression test proves a reversal event without a status field still posts
   to the ledger.
 - Documentation test counts corrected to the real total.
+- The Content-Security-Policy now allows scripts only by per-request nonce
+  instead of `'unsafe-inline'`. The three `onsubmit` confirms became a
+  `data-confirm` attribute wired by a nonce'd script in `base.html`.
+- An upload over `MAX_CONTENT_LENGTH` flashes a readable message and returns to
+  the KYC page; a provider webhook body over the limit gets a plain 413 so the
+  caller knows to retry.
 
-Tests: 153 passing.
+Tests: 157 passing.

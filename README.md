@@ -7,7 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 153 automated tests pass
+- **Status:** all 157 automated tests pass
 - **Money:** test/sandbox only. No real money moves.
 
 ## What is real, and what is sandbox
@@ -172,7 +172,7 @@ Names only; no values belong in this README.
 python -m pytest -q
 ```
 
-153 tests cover allocation, ledger balance and immutability, idempotency,
+157 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
 export and reconciliation.

@@ -6,6 +6,7 @@ twice.
 """
 
 from flask import Blueprint, current_app, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 from services.ports import WebhookVerificationError
 from services.webhooks import handle_hepaid_webhook
@@ -22,6 +23,10 @@ def hepaid():
         )
     except WebhookVerificationError:
         return jsonify({"error": "invalid signature"}), 400
+    except HTTPException:
+        # An oversized body is not a processing failure; let Flask's own 413
+        # handler answer with a real status code instead of a 500.
+        raise
     except Exception:
         # Give the provider a reason to retry. The event row is marked failed,
         # so the retry is allowed to process it again.
