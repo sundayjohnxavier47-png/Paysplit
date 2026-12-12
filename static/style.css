@@ -197,11 +197,20 @@ table.data tr:last-child td { border-bottom: none; }
 .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions { display: flex; gap: .4rem; align-items: center; }
 .badge { display: inline-block; padding: .2rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
-.badge-completed, .badge-savings { background: var(--success-soft); color: var(--success); }
+.badge-completed, .badge-savings, .badge-success, .badge-active, .badge-approved { background: var(--success-soft); color: var(--success); }
 .badge-external { background: var(--blue-soft); color: var(--blue); }
-.badge-pending { background: var(--warn-soft); color: var(--warn); }
-.badge-failed { background: var(--danger-soft); color: var(--danger); }
+.badge-pending, .badge-retrying, .badge-running, .badge-in_review { background: var(--warn-soft); color: var(--warn); }
+.badge-failed, .badge-rejected { background: var(--danger-soft); color: var(--danger); }
+.badge-paused, .badge-skipped { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }
+code { font-size: .875em; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .1rem .35rem; }
+.check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.check input { width: auto; }
+.skip-link {
+  position: absolute; left: -9999px; top: 0; z-index: 100;
+  background: var(--surface); color: var(--text); padding: .75rem 1rem; border-radius: 0 0 10px 0;
+}
+.skip-link:focus { left: 0; }
 
 /* ---------- messages and footer ---------- */
 .flash {

@@ -4,47 +4,59 @@ import os
 import click
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from sqlalchemy import text
 
 import auth
 import dashboard
+import setup as setup_routes
+import webhooks
 from config import Config
 from models import db
 from services.money import naira, plain_naira
+from services.providers.hepaid import HePaidPaymentProvider
+from services.reconciliation import run_reconciliation
 from services.scheduler import run_due_splits, start_scheduler
 
-# adds a secret token to every form, and rejects any POST that doesn't carry it
+# Adds a secret token to every form and rejects a POST that does not carry it.
 csrf = CSRFProtect()
 
 
-# the "app factory": builds and returns a fully configured app
 def create_app():
+    """The app factory: builds and returns a fully configured Flask app."""
     app = Flask(__name__)
     app.config.from_object(Config)
-    # the token stays valid as long as the login session does, so a form left open for hours still works
+    # A form stays valid for as long as the login session does.
     app.config["WTF_CSRF_TIME_LIMIT"] = None
 
-    # refuse to start in production with the public development key
     if os.environ.get("PRODUCTION") == "1" and app.config["SECRET_KEY"] == "dev-only-change-me":
         raise RuntimeError("Set SECRET_KEY before running in production.")
 
     db.init_app(app)
     csrf.init_app(app)
 
-    # makes {{ amount | naira }} available in every template
+    # Composition root: this is the only place that chooses a real provider.
+    # Business logic receives it as an object, so it never imports HePaid itself.
+    app.extensions["payment_provider"] = HePaidPaymentProvider(
+        secret_key=app.config["HEPAID_SECRET_KEY"],
+        base_url=app.config["HEPAID_BASE_URL"],
+        webhook_secret=app.config["HEPAID_WEBHOOK_SECRET"],
+    )
+
     app.jinja_env.filters["naira"] = naira
     app.jinja_env.filters["plain_naira"] = plain_naira
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)
+    app.register_blueprint(setup_routes.bp)
+    app.register_blueprint(webhooks.bp)
+    # Provider webhooks have no form, so they cannot carry a CSRF token.
+    csrf.exempt(webhooks.bp)
 
-    # a missing or wrong token means the form is stale or forged: send the user back safely
     @app.errorhandler(CSRFError)
-    def handle_csrf_error(error):
+    def handle_csrf_error(_error):
         flash("That form expired or was not valid. Please try again.")
         return redirect(url_for("home"))
 
-    # tells browsers not to guess file types, not to show our pages inside other sites' frames,
-    # and not to leak full page addresses to other websites
     @app.after_request
     def add_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -58,36 +70,73 @@ def create_app():
 
     @app.route("/health")
     def health():
-        return {"status": "ok"}
+        # A health check that only says "ok" without touching the database can
+        # hide a broken deploy, so try one tiny query.
+        try:
+            db.session.execute(text("SELECT 1"))
+            return {"status": "ok"}
+        except Exception:
+            return {"status": "error"}, 503
 
-    # called once a day by a GitHub Actions job; protected by a secret token instead of a form token
+    def require_cron_token():
+        token = app.config["CRON_TOKEN"]
+        sent = request.headers.get("X-Cron-Token", "")
+        # Compare in constant time; a wrong token gets a 404 so the URL looks
+        # like it does not exist.
+        if not token or not hmac.compare_digest(token.encode(), sent.encode()):
+            abort(404)
+
     @app.route("/internal/run-due-splits", methods=["POST"])
     @csrf.exempt
     def cron_run_due_splits():
-        token = app.config["CRON_TOKEN"]
-        sent = request.headers.get("X-Cron-Token", "")
-        # compare_digest stops attackers learning the token from tiny timing differences;
-        # a wrong or missing token gets a 404 so the URL looks like it doesn't exist
-        if not token or not hmac.compare_digest(token.encode(), sent.encode()):
-            abort(404)
+        require_cron_token()
         results = run_due_splits()
         return {"users_with_activity": len(results)}
 
-    # starts the background timer on the first web request, so shell and CLI commands don't start it
+    @app.route("/internal/reconcile", methods=["POST"])
+    @csrf.exempt
+    def cron_reconcile():
+        require_cron_token()
+        result = run_reconciliation(app.extensions["payment_provider"])
+        return {
+            "transfers": result["transfers"],
+            "collection_accounts": result["collection_accounts"],
+            "mismatches": len(result["mismatches"]),
+        }
+
     @app.before_request
     def ensure_scheduler():
+        # Start the timer on the first web request, not during CLI commands.
         if app.config["SCHEDULER_ENABLED"]:
             start_scheduler(app)
 
-    # run from the terminal: flask --app app run-due-splits
     @app.cli.command("run-due-splits")
     def run_due_splits_command():
-        """Pay every user whose pay day has arrived and who has not been fully paid this month."""
+        """Pay every user whose pay day has arrived and who has money waiting."""
         results = run_due_splits()
         if not results:
             click.echo("Nothing due.")
         for email, made, moved, problems in results:
-            click.echo("{}: {} payments, {}, {} with problems".format(email, made, naira(moved), problems))
+            click.echo(
+                "{}: {} payments, {}, {} with problems".format(
+                    email, made, naira(moved), problems
+                )
+            )
+
+    @app.cli.command("reconcile")
+    def reconcile_command():
+        """Ask the provider about pending transfers and print any mismatches."""
+        result = run_reconciliation(app.extensions["payment_provider"])
+        click.echo("Transfers checked: {checked}, resolved: {resolved}".format(
+            **result["transfers"]
+        ))
+        click.echo("Collection accounts checked: {checked}, changed: {changed}".format(
+            **result["collection_accounts"]
+        ))
+        if not result["mismatches"]:
+            click.echo("No mismatches.")
+        for mismatch in result["mismatches"]:
+            click.echo("MISMATCH: " + mismatch)
 
     with app.app_context():
         db.create_all()

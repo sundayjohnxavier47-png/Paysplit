@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Savings wallets{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Savings wallets</h1>
+      <p class="muted">Money moved into a wallet is recorded in the ledger. A target is optional.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Create a wallet</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="name">Wallet name</label>
+          <input id="name" type="text" name="name" maxlength="80" required
+                 placeholder="For example: Rent" value="{{ form.get('name', '') }}">
+        </div>
+        <div class="field">
+          <label for="target_amount">Target amount (₦, optional)</label>
+          <input id="target_amount" type="number" name="target_amount" step="0.01" min="0"
+                 value="{{ form.get('target_amount', '') }}">
+          <div class="hint">Leave empty if you do not want a target.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Create wallet</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>How wallets work</h2>
+      <p class="muted">
+        A wallet is a savings pot inside PaySplit. When a split runs, its rule
+        moves money from your collection account into the wallet.
+      </p>
+      <p class="muted">
+        Wallet balances are calculated from ledger entries, never changed by hand.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your wallets</h2>
+    {% if wallets %}
+      <div class="table-wrap">
+        <table class="data">
+          <tr><th>Wallet</th><th>Target</th><th class="num">Saved</th><th>Actions</th></tr>
+          {% for wallet, balance in wallets %}
+            <tr>
+              <td><strong>{{ wallet.name }}</strong></td>
+              <td>{{ (wallet.target_amount | naira) if wallet.target_amount else "No target" }}</td>
+              <td class="num">{{ balance | naira }}</td>
+              <td>
+                <div class="actions">
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('setup.edit_wallet', wallet_id=wallet.id) }}">Edit</a>
+                  <form class="inline-form" method="post" action="{{ url_for('setup.delete_wallet', wallet_id=wallet.id) }}"
+                        onsubmit="return confirm('Delete this wallet?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>No wallets yet. Create one above to start saving.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

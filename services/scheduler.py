@@ -1,53 +1,67 @@
+"""Hourly pay-day check.
+
+The scheduler only decides *when* to run. The actual work is in
+`services/execution.py`, and the provider is passed in, never imported here.
+"""
+
 import threading
 from datetime import datetime, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from flask import current_app
 
-from models import db, User
-from services.splitting import run_split
+from models import User, db
+from services import ledger
+from services.execution import can_disburse, execute_split
+from services.splitting import current_cycle
 
 _lock = threading.Lock()
 _scheduler = None
 
 
-# pays every user whose pay day has arrived and who hasn't been fully paid this month yet
-# returns a list of (email, payments_made, kobo_moved, problems) for users where something happened
 def run_due_splits():
+    """Run every user whose pay day has arrived and who has money waiting."""
     now = datetime.now(timezone.utc)
-    cycle = now.strftime("%Y-%m")
+    cycle = current_cycle()
+    provider = current_app.extensions["payment_provider"]
     results = []
 
-    for user in User.query.filter(User.monthly_income > 0).all():
+    for user in User.query.all():
         if not user.rules or now.day < user.pay_day:
             continue
+        if not can_disburse(user):
+            continue
+        if ledger.collection_balance(user.id) <= 0:
+            continue
         try:
-            made, moved, problems = run_split(user, cycle)
+            summary = execute_split(user, provider, cycle=cycle, trigger="scheduled")
         except Exception:
-            # one user's failure must never stop everyone else from being paid
+            # One user's failure must never stop everyone else from being paid.
             db.session.rollback()
             current_app.logger.exception("Split failed for user %s", user.id)
             continue
-        if made or problems:
-            results.append((user.email, made, moved, problems))
+        if summary.already_ran:
+            continue
+        if summary.paid or summary.problems or summary.skipped:
+            results.append((user.email, summary.paid, summary.moved, summary.problems))
     return results
 
 
-# starts the hourly background check; safe to call many times, it only starts once per process
 def start_scheduler(app):
+    """Start the hourly check once per process."""
     global _scheduler
     with _lock:
         if _scheduler is not None:
             return
 
         def job():
-            # background threads have no request, so we open the app context ourselves
+            # Background threads have no request, so open an app context.
             with app.app_context():
                 run_due_splits()
 
         _scheduler = BackgroundScheduler()
-        # first check runs right away (catches up if the server was off on pay day), then hourly
         _scheduler.add_job(
-            job, "interval", hours=1, next_run_time=datetime.now(timezone.utc), id="due-splits"
+            job, "interval", hours=1,
+            next_run_time=datetime.now(timezone.utc), id="due-splits",
         )
         _scheduler.start()

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Edit wallet{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Edit wallet</h1>
+      <p class="muted">Current balance: {{ balance | naira }}</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('setup.wallets') }}">Back to wallets</a>
+  </div>
+
+  <div class="card form-card">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="name">Wallet name</label>
+        <input id="name" type="text" name="name" maxlength="80" required
+               value="{{ values.get('name', wallet.name) }}">
+      </div>
+      <div class="field">
+        <label for="target_amount">Target amount (₦, optional)</label>
+        <input id="target_amount" type="number" name="target_amount" step="0.01" min="0"
+               value="{{ values.get('target_amount', '') }}">
+      </div>
+      <div class="row">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a class="btn btn-outline" href="{{ url_for('setup.wallets') }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,147 +1,123 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from datetime import datetime, timedelta, timezone
+
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from werkzeug.security import check_password_hash
 
-from auth import login_required, current_user
-from models import db, Rule, LedgerEntry
+from auth import current_user, login_required
+from models import Disbursement, PayIn, db
+from services import ledger
+from services.execution import SplitNotAllowed, can_disburse, execute_split
 from services.money import naira, parse_decimal
-from services.splitting import (
-    rule_amount,
-    total_allocated,
-    parse_rule_form,
-    rule_to_form,
-    current_cycle,
-    run_split,
-    savings_balance,
-)
+from services.splitting import allocated_total, current_cycle, rule_amount
 
 bp = Blueprint("dashboard", __name__)
+
+
+def _next_pay_day(user):
+    today = datetime.now(timezone.utc).date()
+    day = min(user.pay_day, 28)
+    candidate = today.replace(day=day)
+    if candidate < today:
+        candidate = (candidate.replace(day=1) + timedelta(days=32)).replace(day=day)
+    return candidate
 
 
 @bp.route("/dashboard")
 @login_required
 def index():
     user = current_user()
-    rules = [(r, rule_amount(r, user.monthly_income)) for r in user.rules]
-    allocated = sum(amount for _, amount in rules)
+    rules = sorted(user.rules, key=lambda rule: (rule.priority, rule.id))
+    rule_rows = [(rule, rule_amount(rule, user.expected_income)) for rule in rules]
+    allocated = allocated_total(user, user.expected_income)
+    wallets = [(wallet, ledger.wallet_balance(wallet)) for wallet in user.wallets]
+
     return render_template(
         "dashboard.html",
         user=user,
-        rules=rules,
+        rules=rule_rows,
+        wallets=wallets,
         allocated=allocated,
-        remaining=user.monthly_income - allocated,
-        saved=savings_balance(user),
+        remaining=max(user.expected_income - allocated, 0),
+        collection=ledger.collection_balance(user.id),
         cycle=current_cycle(),
+        next_pay_day=_next_pay_day(user),
+        can_disburse=can_disburse(user),
+        kyc=user.kyc,
+        account=user.collection_account,
     )
 
 
-@bp.route("/income", methods=["POST"])
+@bp.route("/plan", methods=["POST"])
 @login_required
-def update_income():
+def update_plan():
     user = current_user()
-    income = parse_decimal(request.form.get("monthly_income", ""))
+    income = parse_decimal(request.form.get("expected_income", ""))
     pay_day_raw = parse_decimal(request.form.get("pay_day", ""))
 
     if income is None or income <= 0 or income * 100 != int(income * 100):
-        flash("Enter a valid monthly income (at most 2 decimal places).")
+        flash("Enter a valid expected income (at most 2 decimal places).")
         return redirect(url_for("dashboard.index"))
     if pay_day_raw is None or pay_day_raw != int(pay_day_raw) or not 1 <= pay_day_raw <= 28:
         flash("Pay day must be a whole number from 1 to 28.")
         return redirect(url_for("dashboard.index"))
 
     income_kobo = int(income * 100)
-    # a lower income must not break rules the user already saved
-    if total_allocated(user, income_kobo) > income_kobo:
-        flash("Your existing rules add up to more than that income. Edit your rules first.")
+    # A lower expected income must not make existing rules impossible to explain.
+    if allocated_total(user, income_kobo) > income_kobo:
+        flash("Your active rules add up to more than that income. Edit or pause them first.")
         return redirect(url_for("dashboard.index"))
 
-    user.monthly_income = income_kobo
+    user.expected_income = income_kobo
     user.pay_day = int(pay_day_raw)
     db.session.commit()
-    flash("Income saved.")
+    flash("Plan saved.")
     return redirect(url_for("dashboard.index"))
 
 
-@bp.route("/rules/new", methods=["GET", "POST"])
-@login_required
-def new_rule():
-    user = current_user()
-    if request.method == "POST":
-        data, error = parse_rule_form(user, request.form)
-        if error:
-            flash(error)
-        else:
-            db.session.add(Rule(user_id=user.id, **data))
-            db.session.commit()
-            flash("Rule added.")
-            return redirect(url_for("dashboard.index"))
-    values = request.form if request.method == "POST" else {}
-    return render_template("rule_form.html", rule=None, values=values)
-
-
-@bp.route("/rules/<int:rule_id>/edit", methods=["GET", "POST"])
-@login_required
-def edit_rule(rule_id):
-    user = current_user()
-    # only finds the rule if it belongs to the logged-in user, otherwise 404
-    rule = Rule.query.filter_by(id=rule_id, user_id=user.id).first_or_404()
-    if request.method == "POST":
-        data, error = parse_rule_form(user, request.form, skip_rule_id=rule.id)
-        if error:
-            flash(error)
-        else:
-            bank_changed = (
-                data["bank_code"] != rule.bank_code
-                or data["account_number"] != rule.account_number
-            )
-            for key, val in data.items():
-                setattr(rule, key, val)
-            if bank_changed:
-                # new bank details need a fresh Paystack recipient
-                rule.recipient_code = None
-            db.session.commit()
-            flash("Rule updated.")
-            return redirect(url_for("dashboard.index"))
-        values = request.form
-    else:
-        values = rule_to_form(rule)
-    return render_template("rule_form.html", rule=rule, values=values)
-
-
-@bp.route("/rules/<int:rule_id>/delete", methods=["POST"])
-@login_required
-def delete_rule(rule_id):
-    user = current_user()
-    rule = Rule.query.filter_by(id=rule_id, user_id=user.id).first_or_404()
-    db.session.delete(rule)
-    db.session.commit()
-    flash("Rule deleted.")
-    return redirect(url_for("dashboard.index"))
-
-
-# stands in for "salary arrived": applies every rule for the current month,
-# but only after the user proves it is really them by typing their password again
 @bp.route("/split", methods=["POST"])
 @login_required
 def run_split_now():
     user = current_user()
 
+    # A second proof of identity before money moves, in case the browser is left open.
     if not check_password_hash(user.password_hash, request.form.get("password", "")):
         flash("Wrong password. Nothing was paid.")
         return redirect(url_for("dashboard.index"))
 
-    cycle = current_cycle()
-    if user.monthly_income <= 0 or not user.rules:
-        flash("Set your income and add at least one rule first.")
+    if not can_disburse(user):
+        flash("Finish identity verification and open a collection account first.")
         return redirect(url_for("dashboard.index"))
 
-    made, moved, problems = run_split(user, cycle)
-    if made == 0 and problems == 0:
-        flash("Nothing to pay: the split for {} has already run.".format(cycle))
+    if ledger.collection_balance(user.id) <= 0:
+        flash("There is no money in your collection account to split yet.")
+        return redirect(url_for("dashboard.index"))
+
+    provider = current_app.extensions["payment_provider"]
+    try:
+        summary = execute_split(user, provider, trigger="manual")
+    except SplitNotAllowed as exc:
+        flash(str(exc))
+    except Exception:
+        # The pending-first rows make a retry safe; never pay twice.
+        db.session.rollback()
+        current_app.logger.exception("Manual split failed for user %s", user.id)
+        flash("Something went wrong. No payment was made twice; please try again.")
     else:
-        message = "Split for {}: {} payments completed, totalling {}.".format(cycle, made, naira(moved))
-        if problems:
-            message += " {} payment(s) did not complete. See History for details.".format(problems)
-        flash(message)
+        if summary.already_ran:
+            flash("The split for {} has already run.".format(summary.run.cycle))
+        else:
+            message = "Split for {}: {} payments, {} moved.".format(
+                summary.run.cycle, summary.paid, naira(summary.moved)
+            )
+            if summary.problems:
+                message += " {} payment(s) need attention. See History.".format(
+                    summary.problems
+                )
+            if summary.skipped:
+                message += " {} rule(s) were skipped.".format(summary.skipped)
+            if summary.partial:
+                message += " {} rule(s) were partly paid.".format(summary.partial)
+            flash(message)
     return redirect(url_for("dashboard.index"))
 
 
@@ -149,10 +125,19 @@ def run_split_now():
 @login_required
 def history():
     user = current_user()
-    entries = (
-        LedgerEntry.query.filter_by(user_id=user.id)
-        .order_by(LedgerEntry.created_at.desc(), LedgerEntry.id.desc())
+    disbursements = (
+        Disbursement.query.filter_by(user_id=user.id)
+        .order_by(Disbursement.created_at.desc(), Disbursement.id.desc())
+        .limit(200)
         .all()
     )
-    completed_total = sum(e.amount for e in entries if e.status == "completed")
-    return render_template("history.html", entries=entries, total=completed_total)
+    pay_ins = (
+        PayIn.query.filter_by(user_id=user.id)
+        .order_by(PayIn.created_at.desc(), PayIn.id.desc())
+        .limit(50)
+        .all()
+    )
+    moved = sum(item.amount for item in disbursements if item.status == "success")
+    return render_template(
+        "history.html", disbursements=disbursements, pay_ins=pay_ins, total=moved
+    )

@@ -1,182 +1,140 @@
-import uuid
+"""Rule maths and form validation.
+
+Pure functions only: no provider code, no database writes. The split engine in
+Phase 2 reuses `rule_amount` for percentage and fixed rules.
+"""
+
 from datetime import datetime, timezone
 
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
-
-from models import db, LedgerEntry
-from services import payments
-from services.money import naira, plain_naira, parse_decimal
+from models import Beneficiary, Rule, Wallet
+from services.money import naira, parse_decimal
 
 
-# how many kobo a rule takes out of a given income
-def rule_amount(rule, income):
+def rule_amount(rule, base_amount):
+    """How many kobo this rule asks for out of `base_amount`.
+
+    Percentages round DOWN to whole kobo. The leftover kobo stays in the
+    collection account, which keeps the arithmetic simple and exact.
+    """
     if rule.split_type == "percent":
-        return income * rule.value // 100
+        return base_amount * rule.value // 100
     return rule.value
 
 
-# total kobo taken by all of a user's rules, optionally ignoring one rule (used when editing it)
-def total_allocated(user, income, skip_rule_id=None):
-    return sum(rule_amount(r, income) for r in user.rules if r.id != skip_rule_id)
+def allocated_total(user, base_amount, skip_rule_id=None):
+    return sum(
+        rule_amount(rule, base_amount)
+        for rule in user.rules
+        if rule.active and rule.id != skip_rule_id
+    )
 
 
-# checks the rule form and returns (clean_data, None) or (None, error_message)
+def destination_label(rule):
+    if rule.wallet_id:
+        return "Savings · " + rule.wallet.name
+    if rule.beneficiary_id:
+        return "{} · ••••{}".format(
+            rule.beneficiary.name, rule.beneficiary.account_number[-4:]
+        )
+    return "No destination"
+
+
 def parse_rule_form(user, form, skip_rule_id=None):
-    label = form.get("label", "").strip()
-    destination_type = form.get("destination_type", "")
+    """Return (clean_data, None) or (None, error_message)."""
+    destination = form.get("destination", "")
     split_type = form.get("split_type", "")
-    bank_code = form.get("bank_code", "").strip()
-    account_number = form.get("account_number", "").strip()
-    raw = parse_decimal(form.get("value", ""))
+    raw_value = parse_decimal(form.get("value", ""))
+    raw_priority = parse_decimal(form.get("priority", "100"))
+    active = form.get("active") in ("on", "1", "true", "yes")
 
-    if user.monthly_income <= 0:
-        return None, "Set your monthly income first."
-    if not label:
-        return None, "Give the rule a name."
-    if destination_type not in ("savings", "external"):
-        return None, "Choose where the money goes."
+    kind, _, raw_id = destination.partition(":")
+    try:
+        destination_id = int(raw_id)
+    except (TypeError, ValueError):
+        destination_id = None
+
+    if user.expected_income <= 0:
+        return None, "Set your expected monthly income first."
+    if destination_id is None or kind not in ("wallet", "beneficiary"):
+        return None, "Choose where the money should go."
     if split_type not in ("fixed", "percent"):
         return None, "Choose fixed amount or percent."
-    if raw is None or raw <= 0:
+    if raw_value is None or raw_value <= 0:
         return None, "Enter an amount greater than zero."
+    if raw_priority is None or raw_priority != int(raw_priority) or not 1 <= raw_priority <= 999:
+        return None, "Priority must be a whole number from 1 to 999."
 
     if split_type == "percent":
-        if raw != int(raw) or not 1 <= raw <= 100:
+        if raw_value != int(raw_value) or not 1 <= raw_value <= 100:
             return None, "Percent must be a whole number from 1 to 100."
-        value = int(raw)
+        value = int(raw_value)
     else:
-        if raw * 100 != int(raw * 100):
+        if raw_value * 100 != int(raw_value * 100):
             return None, "Amount can have at most 2 decimal places."
-        value = int(raw * 100)  # naira to kobo
+        value = int(raw_value * 100)  # naira to kobo
 
-    if destination_type == "external":
-        if not bank_code:
-            return None, "Enter the recipient's bank code."
-        if not (account_number.isdigit() and len(account_number) == 10):
-            return None, "Account number must be exactly 10 digits."
+    wallet = None
+    beneficiary = None
+    if kind == "wallet":
+        wallet = Wallet.query.filter_by(id=destination_id, user_id=user.id).first()
+        if wallet is None:
+            return None, "That savings wallet does not exist."
+        if Rule.query.filter(
+            Rule.user_id == user.id, Rule.wallet_id == wallet.id, Rule.id != skip_rule_id
+        ).first():
+            return None, "That savings wallet already has a rule."
     else:
-        bank_code = None
-        account_number = None
+        beneficiary = Beneficiary.query.filter_by(
+            id=destination_id, user_id=user.id
+        ).first()
+        if beneficiary is None:
+            return None, "That beneficiary does not exist."
+        if Rule.query.filter(
+            Rule.user_id == user.id,
+            Rule.beneficiary_id == beneficiary.id,
+            Rule.id != skip_rule_id,
+        ).first():
+            return None, "That beneficiary already has a rule."
 
-    candidate = value if split_type == "fixed" else user.monthly_income * value // 100
-    total = total_allocated(user, user.monthly_income, skip_rule_id) + candidate
-    if total > user.monthly_income:
-        return None, "Your rules would add up to {} which is more than your income of {}.".format(
-            naira(total), naira(user.monthly_income)
+    candidate = value if split_type == "fixed" else user.expected_income * value // 100
+    total = allocated_total(user, user.expected_income, skip_rule_id) + candidate
+    if total > user.expected_income:
+        return None, "Your rules would add up to {} which is more than your expected income of {}.".format(
+            naira(total), naira(user.expected_income)
         )
 
     return {
-        "label": label,
-        "destination_type": destination_type,
+        "wallet_id": wallet.id if wallet else None,
+        "beneficiary_id": beneficiary.id if beneficiary else None,
         "split_type": split_type,
         "value": value,
-        "bank_code": bank_code,
-        "account_number": account_number,
+        "priority": int(raw_priority),
+        "active": active,
     }, None
 
 
-# turns a saved rule back into form values so the edit page can pre-fill them
 def rule_to_form(rule):
+    if rule.wallet_id:
+        destination = "wallet:{}".format(rule.wallet_id)
+    else:
+        destination = "beneficiary:{}".format(rule.beneficiary_id)
     return {
-        "label": rule.label,
-        "destination_type": rule.destination_type,
+        "destination": destination,
         "split_type": rule.split_type,
-        "value": plain_naira(rule.value) if rule.split_type == "fixed" else str(rule.value),
-        "bank_code": rule.bank_code or "",
-        "account_number": rule.account_number or "",
+        "value": (
+            "{:.2f}".format(rule.value / 100)
+            if rule.split_type == "fixed"
+            else str(rule.value)
+        ),
+        "priority": str(rule.priority),
+        "active": rule.active,
     }
 
 
-# the pay cycle is just the year and month, e.g. "2026-12"
 def current_cycle():
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
-# actually moves one payment and says how it ended: (status, note)
-def settle(rule, entry):
-    if rule.destination_type == "savings":
-        return "completed", None
-    try:
-        return payments.send_transfer(rule, entry.amount, entry.provider_reference)
-    except payments.PaymentError as exc:
-        return "failed", str(exc)[:200]
-    except payments.PaymentUnknown as exc:
-        # we can't tell if the money moved, so it stays pending and is never auto-retried
-        return "pending", str(exc)[:200]
-
-
-# applies every rule once for the given cycle
-# returns (payments_completed, kobo_moved, payments_with_problems)
-def run_split(user, cycle):
-    existing = {
-        entry.rule_id: entry
-        for entry in LedgerEntry.query.filter_by(user_id=user.id, cycle=cycle)
-        if entry.rule_id is not None
-    }
-
-    made = 0
-    moved = 0
-    problems = 0
-
-    for rule in user.rules:
-        entry = existing.get(rule.id)
-
-        # completed = done; pending = outcome unknown, so we never pay it again automatically
-        if entry is not None and entry.status in ("completed", "pending"):
-            continue
-
-        if entry is None:
-            amount = rule_amount(rule, user.monthly_income)
-            if amount <= 0:
-                continue
-            entry = LedgerEntry(
-                user_id=user.id,
-                rule_id=rule.id,
-                cycle=cycle,
-                label=rule.label,
-                destination_type=rule.destination_type,
-                account_last4=rule.account_number[-4:] if rule.account_number else None,
-                amount=amount,
-                status="pending",
-                provider_reference=(
-                    "paysplit-" + uuid.uuid4().hex[:20]
-                    if rule.destination_type == "external"
-                    else None
-                ),
-            )
-            db.session.add(entry)
-        else:
-            # a failed payment from earlier: try again with the same reference
-            entry.status = "pending"
-            entry.note = None
-
-        # the intention is saved BEFORE any money moves, so a crash can never cause a double payment
-        try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            continue
-
-        status, note = settle(rule, entry)
-        entry.status = status
-        entry.note = note
-        db.session.commit()
-
-        if status == "completed":
-            made += 1
-            moved += entry.amount
-        else:
-            problems += 1
-
-    return made, moved, problems
-
-
-# total kobo this user has moved into savings so far
-def savings_balance(user):
-    total = db.session.query(func.coalesce(func.sum(LedgerEntry.amount), 0)).filter(
-        LedgerEntry.user_id == user.id,
-        LedgerEntry.destination_type == "savings",
-        LedgerEntry.status == "completed",
-    ).scalar()
-    return int(total)
+def next_priority(user):
+    highest = max([rule.priority for rule in user.rules], default=90)
+    return highest + 10

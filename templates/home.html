@@ -5,10 +5,11 @@
   <section class="hero">
     <div class="container">
       <p class="eyebrow">Automatic salary splitting</p>
-      <h1>Get paid once. Let PaySplit send it where it needs to go.</h1>
+      <h1>Your salary lands once. PaySplit sends it where it should go.</h1>
       <p class="lead">
-        Set your rules one time: savings, your mother, your brother. Every pay day PaySplit
-        splits your income and keeps a clear record of every naira.
+        Get a dedicated collection account, save for goals, pay people you trust,
+        and keep a clear double-entry record of every kobo. Every rule runs in
+        priority order, once per month.
       </p>
       <div class="hero-actions">
         {% if session.get("user_id") %}
@@ -27,31 +28,34 @@
   <div class="grid grid-3">
     <div class="card">
       <div class="step-number">1</div>
-      <h2>Set your income</h2>
-      <p class="muted">Tell PaySplit what you earn and which day of the month you get paid.</p>
+      <h2>Verify your identity</h2>
+      <p class="muted">Complete BVN or NIN and a liveness check, then open your dedicated HePaid collection account.</p>
     </div>
     <div class="card">
       <div class="step-number">2</div>
-      <h2>Create your rules</h2>
-      <p class="muted">Send a fixed amount or a percentage to savings or to anyone's bank account. Edit them any time.</p>
+      <h2>Set your destinations</h2>
+      <p class="muted">Create savings wallets and add bank beneficiaries. Every account is name-checked before it is saved.</p>
     </div>
     <div class="card">
       <div class="step-number">3</div>
-      <h2>PaySplit does the rest</h2>
-      <p class="muted">On pay day the split runs by itself, once, and every movement is written to your history.</p>
+      <h2>Let the rules run</h2>
+      <p class="muted">When a salary pay-in is confirmed, PaySplit pays your rules in priority order and records every movement.</p>
     </div>
   </div>
 
   <div class="card">
     <h2>Example: a ₦600,000 salary</h2>
+    <p class="muted">Priority 1 is paid first. If the money runs out, later rules are skipped or partly paid, and the reason is shown.</p>
     <div class="table-wrap">
       <table class="data">
-        <tr><th>Rule</th><th>Goes to</th><th class="num">Amount</th></tr>
-        <tr><td>Savings (10%)</td><td>Your savings</td><td class="num">₦60,000.00</td></tr>
-        <tr><td>Mother</td><td>Her bank account</td><td class="num">₦100,000.00</td></tr>
-        <tr><td>Brother</td><td>His bank account</td><td class="num">₦50,000.00</td></tr>
-        <tr><td>Emergency fund</td><td>Your savings</td><td class="num">₦200,000.00</td></tr>
+        <tr><th>Priority</th><th>Rule</th><th>Goes to</th><th class="num">Amount</th></tr>
+        <tr><td>1</td><td>Rent savings (10%)</td><td>Your wallet</td><td class="num">₦60,000.00</td></tr>
+        <tr><td>2</td><td>Mother (fixed)</td><td>Her bank account</td><td class="num">₦100,000.00</td></tr>
+        <tr><td>3</td><td>Emergency fund (fixed)</td><td>Your wallet</td><td class="num">₦200,000.00</td></tr>
       </table>
     </div>
+    <p class="muted" style="margin-top:1rem">
+      The unallocated remainder stays in your collection account. It is never silently moved.
+    </p>
   </div>
 {% endblock %}

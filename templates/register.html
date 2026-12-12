@@ -3,20 +3,30 @@
 {% block content %}
   <div class="card auth-card">
     <h1>Create your account</h1>
-    <p class="muted">It takes a minute. No card needed.</p>
+    <p class="muted">Set up your salary split in a few minutes. No card needed.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" type="text" name="full_name" maxlength="120" required autofocus
+               autocomplete="name" value="{{ request.form.get('full_name', '') }}">
+        <div class="hint">This is the name your collection account will use.</div>
+      </div>
+      <div class="field">
         <label for="email">Email</label>
-        <input id="email" type="email" name="email" required autofocus>
+        <input id="email" type="email" name="email" required autocomplete="email"
+               value="{{ request.form.get('email', '') }}">
       </div>
       <div class="field">
         <label for="password">Password</label>
-        <input id="password" type="password" name="password" required minlength="8">
+        <input id="password" type="password" name="password" required minlength="8"
+               autocomplete="new-password">
         <div class="hint">At least 8 characters.</div>
       </div>
       <button type="submit" class="btn btn-primary btn-block">Sign up</button>
     </form>
-    <p class="muted" style="margin-top:1rem">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+    <p class="muted" style="margin-top:1rem">Already registered?
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+    </p>
   </div>
 {% endblock %}

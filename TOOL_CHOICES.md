@@ -6,28 +6,29 @@ This document lists the tools, sandboxes, platforms, languages and frameworks us
 
 | Area | Choice | Main reason |
 |---|---|---|
-| Language | Python 3.12 | I know it, and it has strong libraries for web apps, databases and payments |
+| Language | Python 3.12 | I know it, and it has strong libraries for web apps, databases and HTTP APIs |
 | Web framework | Flask 3.1 | Small and clear, so I can see how a request becomes a response |
 | Templates and styling | Jinja2, plain CSS, a little JavaScript | Fast, simple, no build step, easy to host |
 | Database (local) | SQLite | Zero setup |
 | Database (live) | PostgreSQL on Render | Data survives restarts and redeploys |
 | ORM | SQLAlchemy 2 (Flask-SQLAlchemy) | One set of Python models works on both databases |
-| Payments sandbox | Paystack test mode (Transfers API) | Built for Nigeria, has a sandbox and a Transfers API |
-| Payout fallback | Built-in simulation mode | Paystack blocks payouts for my starter account |
-| Scheduling | APScheduler | Runs the pay-day check inside the app |
-| Security | Flask-WTF (CSRF), Werkzeug hashing | Standard, well-tested tools |
+| Payments sandbox | HePaid test mode | Nigerian virtual accounts, transfers, name enquiry and signed webhooks |
+| KYC sandbox | Dojah sandbox | BVN/NIN lookup and a liveness/selfie widget |
+| Email | ZeptoMail SMTP | Simple SMTP, no extra SDK, sender on a verified domain |
+| Scheduling | APScheduler | Runs the hourly pay-day check inside the app |
+| Security | Flask-WTF (CSRF), Werkzeug hashing, itsdangerous tokens | Standard, well-tested tools |
 | Production server | gunicorn | Real server for the live site |
-| Testing | pytest | Automated tests with a fake payment provider |
+| Testing | pytest | Automated tests with fake providers only inside tests |
 | Hosting | Render (free web service and free PostgreSQL) | Deploys from GitHub, no card needed |
 | Version control | Git and GitHub | Required deliverable, free public repo |
-| Editor and OS | VS Code on Ubuntu Linux | What I use daily |
+| Editor and OS | VS Code on Windows | What I use daily |
 | AI assistant | Claude | Mentor and pair-programmer |
 
 ## Languages
 
-**Python 3.12.** I learned it in my course, it is easy to read, and its ecosystem covers everything this project needs: web apps, databases, scheduling and payment calls. Since I had one week, using a language I already knew meant I could spend time on design and safety instead of syntax.
+**Python 3.12.** I learned it in my course, it is easy to read, and its ecosystem covers everything this project needs: web apps, databases, scheduling and HTTP calls. Since I had one week, using a language I already knew meant I could spend time on design and safety instead of syntax.
 
-**HTML and CSS** for the pages. **JavaScript** is used only in two small places: the light/dark theme toggle and hiding the bank fields on the rule form when the money goes to savings. Everything important (validation, calculations, security) happens on the server.
+**HTML and CSS** for the pages. **JavaScript** is used only in small places: the light/dark theme toggle and explaining the rule form. Everything important (validation, calculations, security) happens on the server.
 
 ## Frameworks and libraries
 
@@ -37,29 +38,40 @@ This document lists the tools, sandboxes, platforms, languages and frameworks us
 - **Flask-WTF.** Adds CSRF tokens to every form, so another website cannot make a logged-in user's browser submit actions.
 - **Werkzeug password hashing.** Passwords are never stored, only a one-way hash.
 - **APScheduler.** Runs the hourly "is anyone's pay day here?" check inside the app, without a separate service.
-- **requests.** Calls the Paystack API with a timeout, and the code sorts every outcome into "clearly refused" or "unknown".
+- **requests.** Calls HePaid and Dojah with timeouts, and the code sorts every outcome into "clearly refused" or "unknown".
 - **python-dotenv.** Loads secrets from a local `.env` file that is kept out of Git.
 - **gunicorn.** The production web server used on the host (Flask's built-in server is for development only).
 - **psycopg2-binary.** The driver that lets Python talk to PostgreSQL.
-- **pytest.** Automated tests, with a fake Paystack so tests never touch the internet.
+- **pytest.** Automated tests, with fake providers so tests never touch the internet.
 
 ## Database
 
 **SQLite** locally needs no installation, which made development and testing quick. **PostgreSQL** online, because the free host wipes its own files on every restart and redeploy, so a file-based database would lose all data.
 
-Two data choices matter for a money app:
+Three data choices matter for a money app:
 - **Money is stored as integers in kobo**, never as decimals or floats, to avoid rounding errors. (BigInteger columns are used so large amounts do not overflow PostgreSQL's normal integer.)
-- **A unique constraint on (rule, month)** makes it impossible for the database to record the same rule being paid twice in one month.
+- **Double-entry ledger.** Every movement is a debit in one account and an equal credit in another. The database refuses an unbalanced transaction, and entries are append-only. Balances are calculated from entries, never stored and changed by hand.
+- **Unique constraints** on (user, rule, month) and on (user, month) make it impossible for the database to record the same rule or the same month twice. A unique provider event id makes webhook retries safe.
 
-## Payments and sandboxes
+## Payments sandbox: HePaid test mode
 
-**Paystack test mode (sandbox).** I chose Paystack because it is built for Nigeria and offers a Transfers API with a test mode. Its documented flow (create a recipient, then send a transfer with a unique reference) matched the safety design I wanted. I used my own test key, kept in an environment variable.
+HePaid is a payment layer built for Nigeria. Its test mode provides:
+- **Dedicated virtual accounts** (collection accounts), which need a BVN or NIN.
+- **Transfers** to Nigerian bank accounts, with an `Idempotency-Key` on every write.
+- **Name enquiry** (`/banks/resolve`) before a beneficiary is saved.
+- **Signed webhooks** with retries, so a pay-in or transfer outcome can be confirmed.
 
-**What happened.** Paystack accepted my test key and answered my requests, but refused payouts to other people with: *"You cannot initiate third party payouts as a starter business."* Payouts need an activated business account, which I do not have. My app recorded this correctly as a failed payment with Paystack's own message.
+Every response uses the `{success, data, error}` envelope, and amounts are integer minor units (kobo). Test keys (`hp_test_sk_...`) create only test data. Production and staging endpoints were not deployed when I built this, so the test sandbox is the only environment used. No real money moves.
 
-**Simulation mode (fallback).** To keep the live demo working, I added `PAYMENT_MODE=simulate`. Bank payments are recorded as completed with the note "Simulated: no real transfer was made", and nothing is sent anywhere. The real Paystack code stays in the project and is switched on by setting `PAYMENT_MODE=paystack`. I state this clearly in the README, the demo video and the history page so that nothing is presented as real that is not.
+I chose HePaid over Paystack and Flutterwave because it provides virtual collection accounts and transfers in one sandbox, and its documented idempotency and webhook behaviour matched the safety design I wanted. Paystack's starter account refused third-party payouts; Flutterwave would also work but needed a different account setup.
 
-**Alternatives.** Flutterwave also offers a transfer sandbox with test bank accounts. I read its documentation as a fallback but did not build it, because it needs its own account setup and IP whitelisting, which does not suit a free host whose addresses change.
+## KYC sandbox: Dojah
+
+Dojah is used for Nigerian BVN/NIN lookup and its liveness/selfie widget. The adapter normalises Dojah's answer into our own statuses: pending, in_review, approved, rejected. Full BVN/NIN numbers are passed to Dojah/HePaid and are **not stored** in our database; we keep only the identity type, the last four digits and the status. A user cannot create a collection account or disburse money until KYC is approved.
+
+## Email
+
+ZeptoMail SMTP sends verification, KYC, split and transfer notifications. The sender is on a verified Talent Nation domain, and during development I send only to my own test addresses. Email is sent through Python's standard `smtplib`, so there is no extra SDK to learn or configure.
 
 ## Scheduling
 
@@ -71,19 +83,20 @@ Two data choices matter for a money app:
 
 ## Security tools and choices
 
-Hashed passwords, CSRF tokens, hardened cookies (HttpOnly, SameSite, Secure in production), security headers, per-user access checks on every rule, password re-entry before a manual split, a secret token on the daily-job URL, server-side re-validation of every amount, and all secrets in environment variables kept out of Git. A "refuse to start without a real SECRET_KEY in production" check prevents accidentally running with a public development key.
+Hashed passwords, CSRF tokens, hardened cookies (HttpOnly, SameSite, Secure in production), security headers, per-user access checks on every wallet, beneficiary and rule, password re-entry before a manual split, a secret token on the daily-job URL, server-side re-validation of every amount, rate limiting on sign-in and sign-up, and all secrets in environment variables kept out of Git. A "refuse to start without a real SECRET_KEY in production" check prevents accidentally running with a public development key. Webhook signatures are checked with HMAC-SHA256 in constant time, with a five-minute timestamp window.
 
 ## Development tools
 
-- **Ubuntu Linux, VS Code, Git and GitHub:** the code is written, versioned and stored publicly on GitHub.
-- **pytest** and a **setup-check script** (`check_setup.py`) catch missing files, packages and database columns.
-- **A demo seed script** (`seed_demo.py`) recreates a ready-to-use demo account in one command, which matters because I work on shared computers and every fresh clone starts with an empty database.
+- **Windows, VS Code, Git and GitHub:** the code is written, versioned and stored publicly on GitHub.
+- **pytest** and a **setup-check script** (`check_setup.py`) catch missing files, packages, tables and environment variable names.
+- **A reset script** (`reset_db.py`) recreates the database, and a **demo seed script** (`seed_demo.py`) creates a ready-to-use account.
 - **Claude (AI assistant):** used as a mentor and pair-programmer for planning, code, reviews and debugging. I am working through each file so that I can explain every part of the project.
 
 ## Decisions I would revisit with more time
 
-- Activate the Paystack account and confirm real transfers with webhooks.
-- Detect incoming salary with open banking instead of a manual button.
-- Add database migrations (Alembic), login rate limiting, email verification, password reset and an idle-session timeout.
-- Add a daily GitHub Actions job so splits run even when the free host is asleep.
-- Verify a recipient's account name with the provider before saving a rule.
+- Add database migrations (Alembic) instead of recreating the database.
+- Add MFA and idle-session timeout.
+- Add a full admin console for reconciliation and provider health.
+- Add PDF statements in addition to CSV.
+- Move webhook processing to a queue/worker so slow provider calls happen after the 2xx response.
+- Handle provider fees in the ledger for every transfer outcome.

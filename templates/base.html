@@ -6,8 +6,8 @@
   <title>{% block title %}Home{% endblock %} | PaySplit</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>💸</text></svg>">
   <script>
-    // runs before the page is drawn so there is no white flash: uses your saved choice,
-    // otherwise whatever your computer is set to
+    // Runs before the page is drawn, so there is no white flash. Uses the saved
+    // choice, otherwise the operating system's preference.
     (function () {
       var theme = null;
       try { theme = localStorage.getItem('theme'); } catch (e) {}
@@ -20,12 +20,15 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">₦</span> PaySplit</a>
-      <nav class="nav">
+      <nav class="nav" aria-label="Main navigation">
         {% if session.get("user_id") %}
           <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if request.endpoint == 'dashboard.index' }}">Dashboard</a>
+          <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('setup.') and 'wallet' in request.endpoint }}">Wallets</a>
+          <a href="{{ url_for('setup.beneficiaries') }}" class="{{ 'active' if request.endpoint and 'beneficiar' in request.endpoint }}">Beneficiaries</a>
           <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if request.endpoint == 'dashboard.history' }}">History</a>
           <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -42,7 +45,7 @@
 
   {% with messages = get_flashed_messages() %}
     {% if messages %}
-      <div class="container">
+      <div class="container" role="status" aria-live="polite">
         {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
       </div>
     {% endif %}
@@ -50,16 +53,16 @@
 
   {% block hero %}{% endblock %}
 
-  <main class="container page">
+  <main class="container page" id="main">
     {% block content %}{% endblock %}
   </main>
 
   <footer class="footer">
-    PaySplit · Built with Flask · Payments run in Paystack test mode, so no real money moves.
+    PaySplit · Flask · Payments run in the HePaid sandbox, so no real money moves.
   </footer>
 
   <script>
-    // the toggle button: flips the theme, remembers it, and updates its own label
+    // The toggle button: flips the theme, remembers it, and updates its own label.
     (function () {
       var button = document.getElementById('theme-toggle');
       var root = document.documentElement;

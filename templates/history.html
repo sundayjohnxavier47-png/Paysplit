@@ -3,49 +3,87 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>Split history</h1>
-      <p class="muted">Every payment PaySplit has made for you.</p>
+      <h1>History</h1>
+      <p class="muted">Salary pay-ins and every rule payment, newest first.</p>
     </div>
     <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
   </div>
 
   <div class="card">
-    {% if entries %}
+    <h2>Salary pay-ins</h2>
+    {% if pay_ins %}
+      <div class="table-wrap">
+        <table class="data">
+          <tr><th>Date (UTC)</th><th>Reference</th><th>From</th><th class="num">Amount</th><th>Split</th></tr>
+          {% for pay_in in pay_ins %}
+            <tr>
+              <td>{{ (pay_in.paid_at or pay_in.created_at).strftime("%d %b %Y, %H:%M") }}</td>
+              <td><code>{{ pay_in.provider_reference }}</code></td>
+              <td>{{ pay_in.sender_name or "Unknown sender" }}</td>
+              <td class="num">{{ pay_in.amount | naira }}</td>
+              <td>
+                {% if pay_in.split_run_id %}
+                  <span class="badge badge-success">Split run #{{ pay_in.split_run_id }}</span>
+                {% else %}
+                  <span class="badge badge-pending">Waiting for split</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>No salary pay-ins yet. They appear here when HePaid confirms a transfer into your collection account.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <h2>Rule payments</h2>
+      <strong>Moved successfully: {{ total | naira }}</strong>
+    </div>
+    {% if disbursements %}
       <div class="table-wrap">
         <table class="data">
           <tr>
             <th>Date (UTC)</th>
             <th>Cycle</th>
-            <th>Name</th>
-            <th>Sent to</th>
-            <th class="num">Amount</th>
+            <th>Destination</th>
+            <th class="num">Requested</th>
+            <th class="num">Paid</th>
             <th>Status</th>
-            <th>Note</th>
+            <th>Detail</th>
           </tr>
-          {% for entry in entries %}
+          {% for item in disbursements %}
             <tr>
-              <td>{{ entry.created_at.strftime("%d %b %Y, %H:%M") }}</td>
-              <td>{{ entry.cycle }}</td>
-              <td><strong>{{ entry.label }}</strong></td>
+              <td>{{ item.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+              <td>{{ item.cycle }}</td>
               <td>
-                {% if entry.destination_type == "savings" %}
-                  <span class="badge badge-savings">My savings</span>
+                {% if item.destination_type == "wallet" %}
+                  <span class="badge badge-savings">Savings · {{ item.destination_name }}</span>
                 {% else %}
-                  <span class="badge badge-external">Bank ••••{{ entry.account_last4 }}</span>
+                  <span class="badge badge-external">{{ item.destination_name }} · ••••{{ item.destination_last4 }}</span>
                 {% endif %}
               </td>
-              <td class="num">{{ entry.amount | naira }}</td>
-              <td><span class="badge badge-{{ entry.status }}">{{ entry.status }}</span></td>
-              <td class="muted">{{ entry.note or "" }}</td>
+              <td class="num">{{ item.desired_amount | naira }}</td>
+              <td class="num">{{ item.amount | naira }}</td>
+              <td>
+                <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+                {% if item.outcome != "full" %}
+                  <span class="badge badge-pending">{{ item.outcome }}</span>
+                {% endif %}
+              </td>
+              <td class="muted">{{ item.failure_reason or "" }}</td>
             </tr>
           {% endfor %}
         </table>
       </div>
-      <p style="margin-top:1rem"><strong>Total moved (completed payments only): {{ total | naira }}</strong></p>
     {% else %}
       <div class="empty">
-        <p>No payments yet.</p>
-        <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">Go to the dashboard and run a split</a>
+        <p>No rule payments yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">Go to the dashboard</a>
       </div>
     {% endif %}
   </div>

@@ -6,105 +6,189 @@
       <h1>Your dashboard</h1>
       <p class="muted">Signed in as {{ user.email }}</p>
     </div>
-    <a class="btn btn-primary" href="{{ url_for('dashboard.new_rule') }}">+ Add a rule</a>
+    <div class="row">
+      <a class="btn btn-outline" href="{{ url_for('setup.wallets') }}">+ Savings wallet</a>
+      <a class="btn btn-primary" href="{{ url_for('setup.new_rule') }}">+ Add a rule</a>
+    </div>
   </div>
 
   <div class="grid grid-4">
-    <div class="card stat">
-      <div class="label">Monthly income</div>
-      <div class="value">{{ user.monthly_income | naira }}</div>
+    <div class="card stat primary">
+      <div class="label">In collection account</div>
+      <div class="value">{{ collection | naira }}</div>
+      <div class="hint">Confirmed salary pay-ins, less money already moved.</div>
     </div>
     <div class="card stat">
-      <div class="label">Allocated</div>
+      <div class="label">Expected monthly income</div>
+      <div class="value">{{ user.expected_income | naira }}</div>
+      <div class="hint">Used for previews and rule checks only.</div>
+    </div>
+    <div class="card stat">
+      <div class="label">Active rules ask for</div>
       <div class="value">{{ allocated | naira }}</div>
     </div>
-    <div class="card stat primary">
-      <div class="label">Left over</div>
-      <div class="value">{{ remaining | naira }}</div>
-    </div>
     <div class="card stat">
-      <div class="label">Saved so far</div>
-      <div class="value">{{ saved | naira }}</div>
+      <div class="label">Unallocated on paper</div>
+      <div class="value">{{ remaining | naira }}</div>
+      <div class="hint">Real unallocated money stays in the collection account.</div>
     </div>
-  </div>
-
-  {% set used = (allocated * 100 // user.monthly_income) if user.monthly_income else 0 %}
-  <div class="card">
-    <div class="row between">
-      <h2>How your income is split</h2>
-      <span class="muted">{{ used }}% allocated</span>
-    </div>
-    <div class="bar"><span style="width: {{ [used, 100] | min }}%"></span></div>
   </div>
 
   <div class="grid grid-2">
     <div class="card">
-      <h2>Income and pay day</h2>
-      <form method="post" action="{{ url_for('dashboard.update_income') }}">
+      <h2>Plan</h2>
+      <form method="post" action="{{ url_for('dashboard.update_plan') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
-          <label for="monthly_income">Monthly income (₦)</label>
-          <input id="monthly_income" type="number" name="monthly_income" step="0.01" min="0" required
-                 value="{{ user.monthly_income | plain_naira }}">
+          <label for="expected_income">Expected monthly income (₦)</label>
+          <input id="expected_income" type="number" name="expected_income" step="0.01" min="0" required
+                 value="{{ user.expected_income | plain_naira }}">
+          <div class="hint">Your actual salary comes from the collection account, not this number.</div>
         </div>
         <div class="field">
           <label for="pay_day">Pay day of the month</label>
           <input id="pay_day" type="number" name="pay_day" min="1" max="28" required value="{{ user.pay_day }}">
           <div class="hint">Between 1 and 28, so it exists in every month.</div>
         </div>
-        <button type="submit" class="btn btn-primary">Save income</button>
+        <button type="submit" class="btn btn-primary">Save plan</button>
       </form>
+    </div>
+
+    <div class="card">
+      <h2>Account status</h2>
+      {% if kyc %}
+        <p>Identity check:
+          <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+        </p>
+      {% else %}
+        <p class="muted">Identity verification has not been started yet.</p>
+      {% endif %}
+
+      {% if account %}
+        <p>Collection account:
+          <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+        </p>
+        <p class="muted">
+          {{ account.bank_name }} · {{ account.account_number }}<br>
+          Account name: {{ account.account_name }}
+        </p>
+      {% else %}
+        <p class="muted">No collection account yet. Salary pay-ins need one.</p>
+      {% endif %}
+      <p class="muted">KYC and the collection account are required before any disbursement.</p>
     </div>
 
     <div class="card">
       <h2>Run the split</h2>
       <p class="muted">
-        Cycle {{ cycle }}. On your pay day PaySplit runs this by itself, following the rules you saved.
-        To run it by hand, confirm it is you with your password. This stands in for your salary arriving.
-        It is safe to press twice: nothing is paid twice.
+        Cycle {{ cycle }}. Next scheduled run: {{ next_pay_day.strftime("%d %b %Y") }}.
+        A confirmed salary pay-in also starts the split automatically.
       </p>
-      <form method="post" action="{{ url_for('dashboard.run_split_now') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field">
-          <label for="split_password">Your password</label>
-          <input id="split_password" type="password" name="password" required autocomplete="current-password">
-        </div>
-        <button type="submit" class="btn btn-primary">Run split now</button>
-      </form>
+      {% if can_disburse %}
+        <form method="post" action="{{ url_for('dashboard.run_split_now') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field">
+            <label for="split_password">Confirm with your password</label>
+            <input id="split_password" type="password" name="password" required
+                   autocomplete="current-password">
+            <div class="hint">It is safe to press twice: one run per month, one payment per rule.</div>
+          </div>
+          <button type="submit" class="btn btn-primary">Run now</button>
+        </form>
+      {% else %}
+        <p class="muted">Complete identity verification and open a collection account to enable this.</p>
+      {% endif %}
     </div>
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <h2>How your expected income is split</h2>
+      <span class="muted">{{ (allocated * 100 // user.expected_income) if user.expected_income else 0 }}% allocated</span>
+    </div>
+    {% set used = (allocated * 100 // user.expected_income) if user.expected_income else 0 %}
+    <div class="bar"><span style="width: {{ [used, 100] | min }}%"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <h2>Savings wallets</h2>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('setup.wallets') }}">Manage wallets</a>
+    </div>
+    {% if wallets %}
+      <div class="table-wrap">
+        <table class="data">
+          <tr><th>Wallet</th><th>Target</th><th class="num">Saved</th><th>Progress</th></tr>
+          {% for wallet, balance in wallets %}
+            <tr>
+              <td><strong>{{ wallet.name }}</strong></td>
+              <td>{{ (wallet.target_amount | naira) if wallet.target_amount else "No target" }}</td>
+              <td class="num">{{ balance | naira }}</td>
+              <td>
+                {% if wallet.target_amount %}
+                  {% set percent = [balance * 100 // wallet.target_amount, 100] | min %}
+                  <div class="bar"><span style="width: {{ percent }}%"></span></div>
+                  <span class="hint">{{ percent }}% of target</span>
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p>No savings wallets yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('setup.wallets') }}">Create your first wallet</a>
+      </div>
+    {% endif %}
   </div>
 
   <div class="card">
     <h2>Your split rules</h2>
     {% if rules %}
+      <p class="muted">Lower priority numbers run first. Each destination can have exactly one rule.</p>
       <div class="table-wrap">
         <table class="data">
           <tr>
-            <th>Name</th>
+            <th>Priority</th>
             <th>Goes to</th>
             <th>Rule</th>
             <th class="num">Each cycle</th>
+            <th>Status</th>
             <th>Actions</th>
           </tr>
           {% for rule, amount in rules %}
             <tr>
-              <td><strong>{{ rule.label }}</strong></td>
+              <td>{{ rule.priority }}</td>
               <td>
-                {% if rule.destination_type == "savings" %}
-                  <span class="badge badge-savings">My savings</span>
+                {% if rule.wallet_id %}
+                  <span class="badge badge-savings">Savings · {{ rule.wallet.name }}</span>
                 {% else %}
-                  <span class="badge badge-external">Bank ••••{{ rule.account_number[-4:] }}</span>
+                  <span class="badge badge-external">
+                    {{ rule.beneficiary.name }} · ••••{{ rule.beneficiary.account_number[-4:] }}
+                  </span>
                 {% endif %}
               </td>
               <td>
-                {% if rule.split_type == "percent" %}{{ rule.value }}% of income{% else %}Fixed amount{% endif %}
+                {% if rule.split_type == "percent" %}{{ rule.value }}% of salary{% else %}Fixed amount{% endif %}
               </td>
               <td class="num">{{ amount | naira }}</td>
               <td>
+                <span class="badge badge-{{ 'active' if rule.active else 'paused' }}">
+                  {{ "Active" if rule.active else "Paused" }}
+                </span>
+              </td>
+              <td>
                 <div class="actions">
-                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.edit_rule', rule_id=rule.id) }}">Edit</a>
-                  <form class="inline-form" method="post" action="{{ url_for('dashboard.delete_rule', rule_id=rule.id) }}"
-                        onsubmit="return confirm('Delete this rule?')">
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('setup.edit_rule', rule_id=rule.id) }}">Edit</a>
+                  <form class="inline-form" method="post" action="{{ url_for('setup.toggle_rule', rule_id=rule.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline btn-sm">{{ "Pause" if rule.active else "Activate" }}</button>
+                  </form>
+                  <form class="inline-form" method="post" action="{{ url_for('setup.delete_rule', rule_id=rule.id) }}"
+                        onsubmit="return confirm('Delete this rule? Your payment history stays.')">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                   </form>
@@ -117,7 +201,7 @@
     {% else %}
       <div class="empty">
         <p>You have no rules yet.</p>
-        <a class="btn btn-primary" href="{{ url_for('dashboard.new_rule') }}">Add your first rule</a>
+        <a class="btn btn-primary" href="{{ url_for('setup.new_rule') }}">Add your first rule</a>
       </div>
     {% endif %}
   </div>

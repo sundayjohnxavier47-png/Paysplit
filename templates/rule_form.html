@@ -2,84 +2,115 @@
 {% block title %}{{ "Edit rule" if rule else "Add a rule" }}{% endblock %}
 {% block content %}
   <div class="page-head">
-    <h1>{{ "Edit rule" if rule else "Add a rule" }}</h1>
+    <div>
+      <h1>{{ "Edit rule" if rule else "Add a rule" }}</h1>
+      <p class="muted">One rule per destination. Lower priority numbers run first.</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
   </div>
 
-  <div class="card form-card">
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field">
-        <label for="label">Name</label>
-        <input id="label" type="text" name="label" maxlength="80" required
-               placeholder="For example: Mother" value="{{ values.get('label', '') }}">
+  {% if not wallets and not beneficiaries %}
+    <div class="card empty">
+      <h2>Create a destination first</h2>
+      <p>A rule needs a savings wallet or a verified bank beneficiary.</p>
+      <div class="row" style="justify-content:center">
+        <a class="btn btn-primary" href="{{ url_for('setup.wallets') }}">Create a wallet</a>
+        <a class="btn btn-outline" href="{{ url_for('setup.beneficiaries') }}">Add a beneficiary</a>
       </div>
+    </div>
+  {% else %}
+    {% set selected_destination = values.get('destination', '') %}
+    {% set is_active = values.get('active') in [true, 'on', '1', 'true', 'yes'] %}
 
-      <div class="field">
-        <label for="destination_type">Goes to</label>
-        <select id="destination_type" name="destination_type">
-          <option value="savings" {{ 'selected' if values.get('destination_type') == 'savings' }}>My savings</option>
-          <option value="external" {{ 'selected' if values.get('destination_type') == 'external' }}>Another person's bank account</option>
-        </select>
-      </div>
+    <div class="card form-card">
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-      <div class="field">
-        <label for="split_type">How much</label>
-        <select id="split_type" name="split_type">
-          <option value="fixed" {{ 'selected' if values.get('split_type') == 'fixed' }}>Fixed amount (₦)</option>
-          <option value="percent" {{ 'selected' if values.get('split_type') == 'percent' }}>Percent of income (%)</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="value" id="value-label">Amount</label>
-        <input id="value" type="number" name="value" step="0.01" min="0" required value="{{ values.get('value', '') }}">
-        <div class="hint" id="value-hint"></div>
-      </div>
-
-      <div id="bank-fields">
         <div class="field">
-          <label for="bank_code">Bank code</label>
-          <input id="bank_code" type="text" name="bank_code" placeholder="Example: 057"
-                 value="{{ values.get('bank_code', '') }}">
-          <div class="hint">For Paystack test mode use 057.</div>
+          <label for="destination">Goes to</label>
+          <select id="destination" name="destination" required>
+            <option value="">Choose a destination</option>
+            {% if wallets %}
+              <optgroup label="Savings wallets">
+                {% for wallet in wallets %}
+                  {% set value = 'wallet:' ~ wallet.id %}
+                  <option value="{{ value }}" {{ 'selected' if selected_destination == value }}>
+                    {{ wallet.name }}
+                  </option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+            {% if beneficiaries %}
+              <optgroup label="Bank beneficiaries">
+                {% for beneficiary in beneficiaries %}
+                  {% set value = 'beneficiary:' ~ beneficiary.id %}
+                  <option value="{{ value }}" {{ 'selected' if selected_destination == value }}>
+                    {{ beneficiary.name }} · {{ beneficiary.bank_name or beneficiary.bank_code }} · ••••{{ beneficiary.account_number[-4:] }}
+                  </option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+          </select>
+          <div class="hint">A wallet or beneficiary can only be used by one rule.</div>
         </div>
+
         <div class="field">
-          <label for="account_number">Account number</label>
-          <input id="account_number" type="text" name="account_number" maxlength="10" inputmode="numeric"
-                 placeholder="10 digits" value="{{ values.get('account_number', '') }}">
-          <div class="hint">For Paystack test mode use 1000000001.</div>
+          <label for="split_type">How much</label>
+          <select id="split_type" name="split_type">
+            <option value="fixed" {{ 'selected' if values.get('split_type') == 'fixed' }}>Fixed amount (₦)</option>
+            <option value="percent" {{ 'selected' if values.get('split_type') == 'percent' }}>Percent of salary (%)</option>
+          </select>
         </div>
-      </div>
 
-      <div class="row">
-        <button type="submit" class="btn btn-primary">{{ "Save changes" if rule else "Add rule" }}</button>
-        <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Cancel</a>
-      </div>
-    </form>
-  </div>
+        <div class="field">
+          <label for="value" id="value-label">Amount (₦)</label>
+          <input id="value" type="number" name="value" step="0.01" min="0" required
+                 value="{{ values.get('value', '') }}">
+          <div class="hint" id="value-hint">Up to 2 decimal places.</div>
+        </div>
 
-  <script>
-    // shows the bank fields only when the money goes to another person,
-    // and explains what the amount box means for the chosen type
-    const destination = document.getElementById('destination_type');
-    const splitType = document.getElementById('split_type');
-    const bankFields = document.getElementById('bank-fields');
-    const valueLabel = document.getElementById('value-label');
-    const valueHint = document.getElementById('value-hint');
+        <div class="field">
+          <label for="priority">Priority</label>
+          <input id="priority" type="number" name="priority" min="1" max="999" required
+                 value="{{ values.get('priority', 100) }}">
+          <div class="hint">Lower runs first. For example, rent before savings.</div>
+        </div>
 
-    function refresh() {
-      bankFields.hidden = destination.value !== 'external';
-      if (splitType.value === 'percent') {
-        valueLabel.textContent = 'Percent of income';
-        valueHint.textContent = 'A whole number from 1 to 100.';
-      } else {
-        valueLabel.textContent = 'Amount (₦)';
-        valueHint.textContent = 'Up to 2 decimal places.';
-      }
-    }
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" name="active" {{ 'checked' if is_active }}>
+            Active
+          </label>
+          <div class="hint">A paused rule is skipped without deleting it.</div>
+        </div>
 
-    destination.addEventListener('change', refresh);
-    splitType.addEventListener('change', refresh);
-    refresh();
-  </script>
+        <div class="row">
+          <button type="submit" class="btn btn-primary">{{ "Save changes" if rule else "Add rule" }}</button>
+          <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+
+    <script>
+      // Explains what the value box means for the chosen split type.
+      (function () {
+        var splitType = document.getElementById('split_type');
+        var valueLabel = document.getElementById('value-label');
+        var valueHint = document.getElementById('value-hint');
+
+        function refresh() {
+          if (splitType.value === 'percent') {
+            valueLabel.textContent = 'Percent of salary';
+            valueHint.textContent = 'A whole number from 1 to 100.';
+          } else {
+            valueLabel.textContent = 'Amount (₦)';
+            valueHint.textContent = 'Up to 2 decimal places.';
+          }
+        }
+
+        splitType.addEventListener('change', refresh);
+        refresh();
+      })();
+    </script>
+  {% endif %}
 {% endblock %}

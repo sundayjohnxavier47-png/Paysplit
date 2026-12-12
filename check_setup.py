@@ -1,9 +1,16 @@
-"""Checks that PaySplit is set up correctly and fixes what it safely can.
-Run from the project folder with the venv active:  python3 check_setup.py
+"""Check that PaySplit is set up locally.
+
+Usage:  python check_setup.py
+
+It reports missing files, packages and environment variable NAMES. It never
+prints or reads out a secret value.
 """
+
 import importlib
 import os
 import subprocess
+
+import config  # noqa: F401  (importing config loads the .env file)
 
 problems = 0
 
@@ -19,48 +26,33 @@ def report(ok, message, fix=""):
             print("           fix: " + fix)
 
 
-print("\n1. Project files (must exist AND not be empty)")
+print("\n1. Project files")
 FILES = [
-    "app.py", "config.py", "models.py", "auth.py", "dashboard.py",
-    "services/__init__.py", "services/money.py", "services/splitting.py",
-    "services/payments.py", "services/scheduler.py",
+    "app.py", "config.py", "models.py", "auth.py", "dashboard.py", "setup.py",
+    "webhooks.py",
+    "services/__init__.py", "services/money.py", "services/ledger.py",
+    "services/ports.py", "services/status.py", "services/allocation.py",
+    "services/execution.py", "services/splitting.py", "services/scheduler.py",
+    "services/webhooks.py", "services/reconciliation.py",
+    "services/providers/hepaid.py",
     "templates/base.html", "templates/home.html", "templates/login.html",
     "templates/register.html", "templates/dashboard.html",
-    "templates/rule_form.html", "templates/history.html",
+    "templates/wallets.html", "templates/wallet_form.html",
+    "templates/beneficiaries.html", "templates/rule_form.html",
+    "templates/history.html", "reset_db.py",
 ]
 for path in FILES:
     exists = os.path.exists(path)
-    # services/__init__.py is meant to be empty
     filled = exists and (os.path.getsize(path) > 0 or path.endswith("__init__.py"))
-    report(filled, path, "create it and paste the full file I gave you")
+    report(filled, path, "create the file or restore it from Git")
 
-print("\n1b. Files are the latest version")
-MARKERS = [
-    ("config.py", "CRON_TOKEN"),
-    ("models.py", "BigInteger"),
-    ("models.py", "recipient_code"),
-    ("app.py", "cron_run_due_splits"),
-    ("services/payments.py", "PaymentUnknown"),
-    ("services/splitting.py", "def settle"),
-    ("services/scheduler.py", "problems"),
-    ("dashboard.py", "made, moved, problems"),
-]
-for path, marker in MARKERS:
-    try:
-        content = open(path).read()
-    except FileNotFoundError:
-        content = ""
-    report(marker in content, "{} is the latest version".format(path),
-           "tell me, and I will send you the complete {}".format(path))
-
+print("\n2. Python packages")
 PACKAGES = [
     ("flask", "flask"), ("flask_sqlalchemy", "flask-sqlalchemy"),
-    ("apscheduler", "apscheduler"), ("requests", "requests"),
-    ("dotenv", "python-dotenv"), ("gunicorn", "gunicorn"),
-    ("psycopg2", "psycopg2-binary"),
+    ("flask_wtf", "flask-wtf"), ("apscheduler", "apscheduler"),
+    ("requests", "requests"), ("dotenv", "python-dotenv"),
+    ("gunicorn", "gunicorn"), ("psycopg2", "psycopg2-binary"),
 ]
-
-print("\n2. Python packages installed in this venv")
 for module, pip_name in PACKAGES:
     try:
         importlib.import_module(module)
@@ -69,7 +61,7 @@ for module, pip_name in PACKAGES:
         installed = False
     report(installed, pip_name, "pip install " + pip_name)
 
-print("\n3. requirements.txt (what the hosting server installs)")
+print("\n3. requirements.txt")
 try:
     listed = open("requirements.txt").read().lower().replace("_", "-")
 except FileNotFoundError:
@@ -77,53 +69,40 @@ except FileNotFoundError:
 for _, pip_name in PACKAGES:
     report(pip_name in listed, pip_name, "pip freeze > requirements.txt")
 
-print("\n4. Paystack key and Git safety")
-key = ""
-if os.path.exists(".env"):
-    for line in open(".env"):
-        if line.strip().startswith("PAYSTACK_SECRET_KEY="):
-            key = line.strip().split("=", 1)[1].strip().strip('"').strip("'")
-report(os.path.exists(".env"), ".env file exists", "run: touch .env")
-report(
-    key.startswith("sk_test_") and "your_key_here" not in key,
-    "PAYSTACK_SECRET_KEY in .env is a real test key (sk_test_...)",
-    "create the Paystack account and paste the Test Secret Key into .env",
-)
+print("\n4. Environment variable NAMES (values are never printed)")
+REQUIRED = [
+    "SECRET_KEY",
+    "HEPAID_SECRET_KEY",
+    "HEPAID_BASE_URL",
+    "HEPAID_WEBHOOK_SECRET",
+    "CRON_TOKEN",
+]
+for name in REQUIRED:
+    value = os.environ.get(name, "")
+    report(bool(value), name, "add {} to .env (or the host's environment)".format(name))
+
+print("\n5. Git safety")
 try:
     ignored = subprocess.run(["git", "check-ignore", "-q", ".env"]).returncode == 0
     tracked = subprocess.run(
         ["git", "ls-files", "--error-unmatch", ".env"], capture_output=True
     ).returncode == 0
-    report(ignored, ".env is ignored by Git", "add a line containing .env to .gitignore")
-    report(not tracked, ".env is NOT committed to Git", "run: git rm --cached .env  (and tell me, the key must be replaced)")
+    report(ignored, ".env is ignored by Git", "add .env to .gitignore")
+    report(not tracked, ".env is NOT committed to Git", "run: git rm --cached .env")
 except FileNotFoundError:
     print("  (git not found, skipped the Git checks)")
 
-print("\n5. Database columns added in Step 7")
+print("\n6. Database can be opened")
 try:
-    from sqlalchemy import inspect, text
-
     from app import create_app
     from models import db
 
     app = create_app()
     with app.app_context():
-        inspector = inspect(db.engine)
-        needed = {
-            "rule": [("recipient_code", "VARCHAR(50)")],
-            "ledger_entry": [("provider_reference", "VARCHAR(80)"), ("note", "VARCHAR(200)")],
-        }
-        for table, columns in needed.items():
-            existing = {c["name"] for c in inspector.get_columns(table)}
-            for name, sql_type in columns:
-                if name in existing:
-                    report(True, "{}.{}".format(table, name))
-                else:
-                    db.session.execute(text("ALTER TABLE {} ADD COLUMN {} {}".format(table, name, sql_type)))
-                    db.session.commit()
-                    print("  FIXED    added missing column {}.{}".format(table, name))
+        db.create_all()
+        report(True, "tables created/verified ({} tables)".format(len(db.metadata.tables)))
 except Exception as exc:
-    report(False, "the app could not start: {}".format(exc), "fix the problems above first, then run this again")
+    report(False, "the app could not start: {}".format(exc), "fix the problems above first")
 
 print()
 if problems:
