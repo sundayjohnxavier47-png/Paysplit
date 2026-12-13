@@ -125,6 +125,8 @@ SMTP_PORT
 SMTP_USERNAME
 SMTP_PASSWORD
 SMTP_FROM
+ZEPTOMAIL_API_TOKEN
+ZEPTOMAIL_API_URL
 CRON_TOKEN
 PRODUCTION
 SCHEDULER_ENABLED
@@ -160,11 +162,17 @@ Names only; no values belong in this README.
 
 ### ZeptoMail (email)
 
-1. Create an SMTP token for a sender on a verified domain.
-2. Fill `SMTP_PASSWORD` and `SMTP_FROM`.
-3. `SMTP_HOST=smtp.zeptomail.com`, `SMTP_PORT=587`,
-   `SMTP_USERNAME=emailapikey`.
-4. During development, send only to your own test addresses.
+The deployed app uses ZeptoMail's **HTTPS API**, because Render blocks outbound
+SMTP ports (25/465/587). SMTP remains available for local development.
+
+1. In ZeptoMail, open the Mail Agent and copy the **Send Mail Token** (not the
+   SMTP password).
+2. Set `ZEPTOMAIL_API_TOKEN` and `SMTP_FROM` (a sender on the verified domain).
+3. The app picks the API transport automatically whenever
+   `ZEPTOMAIL_API_TOKEN` is set.
+4. For local SMTP instead, set `SMTP_HOST=smtp.zeptomail.com`,
+   `SMTP_PORT=587`, `SMTP_USERNAME=emailapikey` and `SMTP_PASSWORD`.
+5. During development, send only to your own test addresses.
 
 ## Tests
 

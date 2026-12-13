@@ -281,3 +281,22 @@ Tests: 157 passing.
    so the redesign cannot change how money moves.
 5. The donut, bars and cash-flow chart are plain HTML/CSS/SVG, with no chart
    library and no new dependency.
+
+## Phase 9 — email over HTTPS (done)
+
+Built:
+
+- `services/mailer.py` now has two transports with the same interface:
+  `SmtpMailer` (local development) and `ZeptoMailApiMailer` (the HTTPS API).
+- `app.py` chooses the API transport automatically when
+  `ZEPTOMAIL_API_TOKEN` is set, so production never opens an SMTP socket.
+- `config.py`, `.env.example`, `check_setup.py`, README and the tool write-up
+  updated. Four new tests cover the API payload, headers, refusals and network
+  failures.
+
+Why: the first deploy logged `TimeoutError` when connecting to
+`smtp.zeptomail.com:587`. Render blocks outbound SMTP ports, so the provider was
+fine and the network was not. Switching to the provider's HTTPS API fixed email
+without changing any caller.
+
+Tests: 161 passing.

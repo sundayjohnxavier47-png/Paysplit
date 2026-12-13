@@ -43,12 +43,18 @@ class Config:
     DOJAH_SECRET_KEY = os.environ.get("DOJAH_PRIVATE_KEY", "")
     DOJAH_PUBLIC_KEY = os.environ.get("DOJAH_PUBLIC_KEY", "")
 
-    # ZeptoMail SMTP. Sending is skipped with a clear error if these are empty.
+    # Email. ZeptoMail's HTTPS API is used when a Send Mail Token is set,
+    # because hosts such as Render block outbound SMTP ports. SMTP stays as the
+    # local-development fallback.
     SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.zeptomail.com")
     SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
     SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "emailapikey")
     SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
     SMTP_FROM = os.environ.get("SMTP_FROM", "")
+    ZEPTOMAIL_API_TOKEN = os.environ.get("ZEPTOMAIL_API_TOKEN", "")
+    ZEPTOMAIL_API_URL = os.environ.get(
+        "ZEPTOMAIL_API_URL", "https://api.zeptomail.com/v1.1/email"
+    )
 
     # Secret for the token-protected daily job URL. Empty disables the URL.
     CRON_TOKEN = os.environ.get("CRON_TOKEN", "")

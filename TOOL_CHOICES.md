@@ -72,7 +72,9 @@ Dojah is used for Nigerian BVN/NIN lookup and its liveness/selfie widget. The ad
 
 ## Email
 
-ZeptoMail SMTP sends verification, KYC, split and transfer notifications. The sender is on a verified Talent Nation domain, and during development I send only to my own test addresses. Email is sent through Python's standard `smtplib`, so there is no extra SDK to learn or configure.
+ZeptoMail sends verification, KYC, split and transfer notifications. The sender is on a verified Talent Nation domain, and during development I send only to my own test addresses.
+
+Email goes through ZeptoMail's **HTTPS API** in production, not SMTP. My first deployment used Python's `smtplib`, but Render blocks outbound SMTP ports (25, 465 and 587), so every send timed out. Rather than assume that was a bad password, I read the Render log, saw the socket timeout, and switched to the HTTPS API — the same provider, port 443, works everywhere. The SMTP code is kept for local development, and the app chooses the transport automatically based on whether a Send Mail Token is configured. Both transports expose the same small interface, so the rest of the app never knows which one is in use.
 
 ## Scheduling
 

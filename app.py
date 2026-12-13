@@ -25,7 +25,7 @@ import setup as setup_routes
 import webhooks
 from config import Config
 from models import db
-from services.mailer import SmtpMailer
+from services.mailer import SmtpMailer, ZeptoMailApiMailer
 from services.money import naira, plain_naira
 from services.notifications import unread_count
 from services.providers.dojah import DojahVerificationProvider
@@ -63,13 +63,22 @@ def create_app():
         secret_key=app.config["DOJAH_SECRET_KEY"],
         base_url=app.config["DOJAH_BASE_URL"],
     )
-    app.extensions["mailer"] = SmtpMailer(
-        host=app.config["SMTP_HOST"],
-        port=app.config["SMTP_PORT"],
-        username=app.config["SMTP_USERNAME"],
-        password=app.config["SMTP_PASSWORD"],
-        sender=app.config["SMTP_FROM"],
-    )
+    # Email transport: the HTTPS API when a Send Mail Token is configured,
+    # otherwise SMTP for local development.
+    if app.config["ZEPTOMAIL_API_TOKEN"]:
+        app.extensions["mailer"] = ZeptoMailApiMailer(
+            token=app.config["ZEPTOMAIL_API_TOKEN"],
+            sender=app.config["SMTP_FROM"],
+            url=app.config["ZEPTOMAIL_API_URL"],
+        )
+    else:
+        app.extensions["mailer"] = SmtpMailer(
+            host=app.config["SMTP_HOST"],
+            port=app.config["SMTP_PORT"],
+            username=app.config["SMTP_USERNAME"],
+            password=app.config["SMTP_PASSWORD"],
+            sender=app.config["SMTP_FROM"],
+        )
     app.extensions["rate_limiter"] = RateLimiter()
 
     app.jinja_env.filters["naira"] = naira

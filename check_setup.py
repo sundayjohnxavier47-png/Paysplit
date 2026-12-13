@@ -86,12 +86,21 @@ REQUIRED = [
     "CRON_TOKEN",
     "DOJAH_APP_ID",
     "DOJAH_PRIVATE_KEY",
-    "SMTP_PASSWORD",
     "SMTP_FROM",
 ]
 for name in REQUIRED:
     value = os.environ.get(name, "")
     report(bool(value), name, "add {} to .env (or the host's environment)".format(name))
+
+# Either transport works: the HTTPS API (used in production) or SMTP.
+email_configured = bool(
+    os.environ.get("ZEPTOMAIL_API_TOKEN") or os.environ.get("SMTP_PASSWORD")
+)
+report(
+    email_configured,
+    "email credential (ZEPTOMAIL_API_TOKEN or SMTP_PASSWORD)",
+    "add ZEPTOMAIL_API_TOKEN (preferred) or SMTP_PASSWORD to .env",
+)
 
 print("\n5. Git safety")
 try:
