@@ -7,15 +7,12 @@
   <title>{% block title %}Home{% endblock %} | PaySplit</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>💸</text></svg>">
   <script nonce="{{ csp_nonce }}">
-    // Runs before the page is drawn, so there is no white flash. Uses the saved
-    // choice, otherwise the operating system's preference.
+    // Runs before the page is drawn, so there is no white flash. The design is
+    // light by default; a saved choice always wins.
     (function () {
       var theme = null;
       try { theme = localStorage.getItem('theme'); } catch (e) {}
-      if (!theme) {
-        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
     })();
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
@@ -50,8 +47,9 @@
             <a href="{{ url_for('auth.login') }}">Log in</a>
             <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Sign up</a>
           {% endif %}
-          <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm" aria-label="Switch between light and dark mode">
-            <span id="theme-icon">{{ icon("moon", 16) }}</span>
+          <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm" aria-label="Switch to light mode">
+            <span class="theme-moon">{{ icon("moon", 16) }}</span>
+            <span class="theme-sun">{{ icon("sun", 16) }}</span>
           </button>
         </span>
       </nav>
@@ -94,17 +92,14 @@
   {% endif %}
 
   <script nonce="{{ csp_nonce }}">
-    // The toggle button: flips the theme, remembers it, and swaps its icon.
+    // The toggle flips the theme and remembers it. The two icons are already in
+    // the HTML; CSS shows the right one, so no markup is built inside JS.
     (function () {
       var button = document.getElementById('theme-toggle');
-      var iconSlot = document.getElementById('theme-icon');
       var root = document.documentElement;
-      var moon = '{{ icon("moon", 16) }}';
-      var sun = '{{ icon("sun", 16) }}';
 
       function updateLabel() {
         var dark = root.getAttribute('data-theme') === 'dark';
-        iconSlot.innerHTML = dark ? sun : moon;
         button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
       }
 
