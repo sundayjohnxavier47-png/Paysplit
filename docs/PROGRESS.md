@@ -242,3 +242,42 @@ Built:
   caller knows to retry.
 
 Tests: 157 passing.
+
+## Phase 8 — Figma-matched interface (done)
+
+Built:
+
+- A new design system in `static/style.css`: soft blue-grey canvas, white cards
+  with a 16px radius, a 2E90FA blue primary, pill badges and chips, and a
+  matching dark theme.
+- Shared shell in `base.html`: white top bar with icon actions, notification
+  bell with unread count, theme toggle, and the Figma mobile bottom navigation
+  (Home, History, Destination, Split Rules).
+- Rebuilt every screen against the supplied Figma captures:
+  - Auth: centred cards, "Welcome back!", grey inputs, full-width blue buttons,
+    show/hide password.
+  - Dashboard: dark greeting panel, four stat tiles, onboarding checklist,
+    salary-partition donut, allocation segmented bar, rule list, wallet cards.
+  - Destination: Wallet/Beneficiary tabs, wallet cards with progress bars.
+  - Split Rules: destination-type tiles, fixed/percent segmented control,
+    priority, activation.
+  - History: search, destination chips, month-grouped activity rows, CSV export.
+  - Details, receipt, KYC stepper, collection account, notifications, settings.
+- New `templates/_icons.html` inline SVG icon macro (no external assets, so the
+  Content-Security-Policy stays strict).
+- History search (`?q=`) now filters by destination, reference or note.
+
+Tests: 157 passing.
+
+### Key design decision in plain English
+
+1. The look is driven by one stylesheet with CSS variables, so colours, spacing
+   and dark mode change in one place instead of across twenty templates.
+2. Icons are inline SVG macros rather than an icon font or CDN, so nothing
+   external loads and the CSP can keep blocking third-party scripts.
+3. The Figma mobile bottom bar is shown only below 760px; desktop keeps the
+   top navigation, so one template serves both.
+4. Every screen keeps the same routes, forms, names and CSRF tokens as before,
+   so the redesign cannot change how money moves.
+5. The donut, bars and cash-flow chart are plain HTML/CSS/SVG, with no chart
+   library and no new dependency.

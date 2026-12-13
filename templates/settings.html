@@ -1,17 +1,31 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Settings{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>Settings</h1>
+      <h1>Profile</h1>
       <p class="muted">Your plan, profile, password and account status.</p>
     </div>
-    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
+  </div>
+
+  <div class="card">
+    <div class="list-row" style="border:none; padding:0">
+      <span class="avatar" style="width:52px;height:52px;font-size:1.1rem">{{ (user.full_name or user.email)[0] | upper }}</span>
+      <div class="body">
+        <div class="title">{{ user.full_name or "PaySplit user" }}</div>
+        <div class="sub">{{ user.email }}</div>
+      </div>
+      <span class="badge badge-{{ 'active' if email_verified else 'pending' }}">
+        {{ "Verified" if email_verified else "Unverified" }}
+      </span>
+    </div>
   </div>
 
   <div class="grid grid-2">
     <div class="card">
-      <h2>Salary plan</h2>
+      <div class="section-title"><h2>Salary plan</h2><span class="badge badge-info">{{ icon("calendar", 13) }} {{ user.pay_day }}</span></div>
       <form method="post" action="{{ url_for('dashboard.update_plan') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
@@ -30,7 +44,7 @@
     </div>
 
     <div class="card">
-      <h2>Profile</h2>
+      <div class="section-title"><h2>Profile</h2></div>
       <form method="post" action="{{ url_for('auth.update_profile') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
@@ -51,7 +65,7 @@
 
   <div class="grid grid-2">
     <div class="card">
-      <h2>Change password</h2>
+      <div class="section-title"><h2>Change password</h2></div>
       <form method="post" action="{{ url_for('auth.change_password') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
@@ -75,41 +89,37 @@
     </div>
 
     <div class="card">
-      <h2>Account status</h2>
-      <p>
-        Identity check:
-        {% if kyc %}
-          <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
-        {% else %}
-          <span class="badge badge-paused">not started</span>
-        {% endif %}
-      </p>
-      <p>
-        Collection account:
-        {% if account %}
-          <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
-          <span class="muted">{{ account.bank_name }} · {{ account.account_number }}</span>
-        {% else %}
-          <span class="badge badge-paused">not opened</span>
-        {% endif %}
-      </p>
-      <p class="muted">
-        Collection balance: <strong>{{ collection | naira }}</strong><br>
-        {{ wallet_count }} savings wallet(s) · {{ rule_count }} rule(s) · {{ beneficiary_count }} beneficiary(ies)
-      </p>
-      <div class="row">
-        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.index') }}">Identity verification</a>
-        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.collection_account') }}">Collection account</a>
+      <div class="section-title"><h2>Account details</h2></div>
+      <div class="table-wrap">
+        <table class="data kv">
+          <tr><th>Identity check</th><td>
+            {% if kyc %}<span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+            {% else %}<span class="badge badge-paused">not started</span>{% endif %}
+          </td></tr>
+          <tr><th>Collection account</th><td>
+            {% if account %}
+              <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+              <div class="sub muted small">{{ account.bank_name }} · {{ account.account_number }}</div>
+            {% else %}<span class="badge badge-paused">not opened</span>{% endif %}
+          </td></tr>
+          <tr><th>Collection balance</th><td class="num">{{ collection | naira }}</td></tr>
+          <tr><th>Wallets / rules</th><td>{{ wallet_count }} wallets · {{ rule_count }} rules</td></tr>
+          <tr><th>Beneficiaries</th><td>{{ beneficiary_count }}</td></tr>
+        </table>
+      </div>
+      <div class="row" style="margin-top:1rem">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.index') }}">{{ icon("shield", 14) }} Identity verification</a>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.collection_account') }}">{{ icon("bank", 14) }} Collection account</a>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <h2>Your data</h2>
-    <p class="muted">Download everything PaySplit holds about you, or export a statement.</p>
+    <div class="section-title"><h2>Your data</h2></div>
+    <p class="muted small">Download everything PaySplit holds about you, or export a statement.</p>
     <div class="row">
-      <a class="btn btn-outline" href="{{ url_for('dashboard.export_json') }}">Export my data (JSON)</a>
-      <a class="btn btn-outline" href="{{ url_for('dashboard.statement_csv') }}">Download statement (CSV)</a>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.export_json') }}">{{ icon("receipt", 15) }} Export my data (JSON)</a>
+      <a class="btn btn-outline" href="{{ url_for('dashboard.statement_csv') }}">{{ icon("download", 15) }} Download statement (CSV)</a>
     </div>
   </div>
 {% endblock %}

@@ -1,13 +1,19 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Email verification{% endblock %}
 {% block content %}
-  <div class="card auth-card">
-    <h1>{{ "Email verified" if ok else "Link problem" }}</h1>
-    <p class="{{ 'muted' if ok else '' }}">{{ message }}</p>
-    {% if ok %}
-      <p><a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">Log in</a></p>
-    {% else %}
-      <p><a class="btn btn-outline btn-block" href="{{ url_for('auth.login') }}">Back to login</a></p>
-    {% endif %}
+  <div class="auth-shell">
+    <div class="card" style="text-align:center">
+      <div class="empty-icon" style="margin:0 auto 1rem; background: {{ 'var(--success-soft)' if ok else 'var(--danger-soft)' }}; color: {{ 'var(--success)' if ok else 'var(--danger)' }}">
+        {{ icon("check", 26) if ok else icon("x", 26) }}
+      </div>
+      <h1 class="auth-title">{{ "Email verified" if ok else "Link problem" }}</h1>
+      <p class="auth-sub">{{ message }}</p>
+      {% if ok %}
+        <a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">Log in</a>
+      {% else %}
+        <a class="btn btn-outline btn-block" href="{{ url_for('auth.login') }}">Back to login</a>
+      {% endif %}
+    </div>
   </div>
 {% endblock %}

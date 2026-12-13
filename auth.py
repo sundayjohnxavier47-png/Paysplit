@@ -282,6 +282,7 @@ def settings():
         wallet_count=len(user.wallets),
         rule_count=len(user.rules),
         beneficiary_count=len(user.beneficiaries),
+        email_verified=user.email_verified_at is not None,
     )
 
 

@@ -102,7 +102,7 @@ The brief allowed these cuts, and they are listed in the README under "Known lim
 - PDF statements (HTML receipts and CSV statements are included instead).
 - A full admin console (reconciliation is a CLI command and a token-protected URL).
 - MFA and an OpenAPI document.
-- Pixel-for-pixel matching to the Figma, which is a private file that needed an authenticated session to open.
+- A pixel-for-pixel export of the Figma file. The UI is rebuilt against the supplied screens and design system instead.
 - A Dojah hosted-flow webhook; KYC uses the synchronous sandbox endpoints.
 
 ## Decisions I would revisit with more time

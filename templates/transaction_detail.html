@@ -1,56 +1,59 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Transaction detail{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>Transaction detail</h1>
+      <h1>Details</h1>
       <p class="muted">Disbursement #{{ item.id }} · {{ item.cycle }}</p>
     </div>
     <div class="row">
-      <a class="btn btn-outline" href="{{ url_for('dashboard.receipt', disbursement_id=item.id) }}">Receipt</a>
-      <a class="btn btn-outline" href="{{ url_for('dashboard.history') }}">Back to history</a>
-    </div>
-  </div>
-
-  <div class="grid grid-2">
-    <div class="card">
-      <h2>Payment</h2>
-      <div class="table-wrap">
-        <table class="data">
-          <tr><th>Destination</th><td>{{ item.destination_name }}</td></tr>
-          <tr><th>Type</th><td>{{ item.destination_type }}</td></tr>
-          {% if item.destination_last4 %}<tr><th>Account</th><td>••••{{ item.destination_last4 }}</td></tr>{% endif %}
-          <tr><th>Requested</th><td>{{ item.desired_amount | naira }}</td></tr>
-          <tr><th>Paid</th><td>{{ item.amount | naira }}</td></tr>
-          <tr><th>Status</th><td><span class="badge badge-{{ item.status }}">{{ item.status }}</span></td></tr>
-          <tr><th>Outcome</th><td>{{ item.outcome }}</td></tr>
-          <tr><th>Reference</th><td><code>{{ item.provider_reference or "Internal wallet move" }}</code></td></tr>
-          <tr><th>Provider attempts</th><td>{{ item.attempts }}</td></tr>
-          {% if item.failure_reason %}<tr><th>Reason</th><td>{{ item.failure_reason }}</td></tr>{% endif %}
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Split run</h2>
-      <div class="table-wrap">
-        <table class="data">
-          <tr><th>Run</th><td>#{{ item.split_run.id if item.split_run else "—" }}</td></tr>
-          <tr><th>Trigger</th><td>{{ item.split_run.trigger if item.split_run else "—" }}</td></tr>
-          <tr><th>Base amount</th><td>{{ (item.split_run.base_amount | naira) if item.split_run else "—" }}</td></tr>
-          <tr><th>Run status</th><td>{{ item.split_run.status if item.split_run else "—" }}</td></tr>
-        </table>
-      </div>
-      <p class="hint">The base amount is the salary pay-in that percentages are calculated from.</p>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.receipt', disbursement_id=item.id) }}">{{ icon("receipt", 15) }} Receipt</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history') }}">{{ icon("arrow-left", 15) }} History</a>
     </div>
   </div>
 
   <div class="card">
-    <h2>Ledger movements</h2>
+    <div class="section-title">
+      <h2>{{ "Savings" if item.destination_type == "wallet" else "Transfer" }}</h2>
+      <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+    </div>
+    <div class="stat-value num" style="font-size:2rem">{{ item.amount | naira }}</div>
+    <p class="muted small">{{ item.destination_name }}{% if item.destination_last4 %} · ••••{{ item.destination_last4 }}{% endif %}</p>
+
+    <div class="table-wrap" style="margin-top:.75rem">
+      <table class="data kv">
+        <tr><th>Reference</th><td><code>{{ item.provider_reference or "Internal wallet move" }}</code></td></tr>
+        <tr><th>Date</th><td>{{ item.created_at.strftime("%d %b %Y, %H:%M") }} UTC</td></tr>
+        <tr><th>Type</th><td>{{ item.destination_type | capitalize }}</td></tr>
+        <tr><th>Requested</th><td class="num">{{ item.desired_amount | naira }}</td></tr>
+        <tr><th>Paid</th><td class="num">{{ item.amount | naira }}</td></tr>
+        <tr><th>Outcome</th><td>{{ item.outcome }}</td></tr>
+        <tr><th>Provider attempts</th><td>{{ item.attempts }}</td></tr>
+        {% if item.failure_reason %}<tr><th>Reason</th><td>{{ item.failure_reason }}</td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title"><h2>Split run</h2></div>
+    <div class="table-wrap">
+      <table class="data kv">
+        <tr><th>Run</th><td>#{{ item.split_run.id if item.split_run else "—" }}</td></tr>
+        <tr><th>Trigger</th><td>{{ item.split_run.trigger if item.split_run else "—" }}</td></tr>
+        <tr><th>Base amount</th><td>{{ (item.split_run.base_amount | naira) if item.split_run else "—" }}</td></tr>
+        <tr><th>Run status</th><td>{{ item.split_run.status if item.split_run else "—" }}</td></tr>
+      </table>
+    </div>
+    <p class="hint">The base amount is the salary pay-in that percentages are calculated from.</p>
+  </div>
+
+  <div class="card">
+    <div class="section-title"><h2>Ledger movements</h2></div>
     {% if ledger_transactions %}
       {% for transaction in ledger_transactions %}
         <h3>{{ transaction.kind }} · <code>{{ transaction.reference }}</code></h3>
-        <p class="muted">{{ transaction.description }}</p>
+        <p class="muted small">{{ transaction.description }}</p>
         <div class="table-wrap">
           <table class="data">
             <tr><th>Account</th><th>Type</th><th>Direction</th><th class="num">Amount</th></tr>
@@ -66,9 +69,7 @@
         </div>
       {% endfor %}
     {% else %}
-      <div class="empty">
-        <p>No ledger movements were posted for this payment.</p>
-      </div>
+      <div class="empty"><p>No ledger movements were posted for this payment.</p></div>
     {% endif %}
   </div>
 {% endblock %}

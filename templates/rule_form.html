@@ -1,16 +1,18 @@
 {% extends "base.html" %}
-{% block title %}{{ "Edit rule" if rule else "Add a rule" }}{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ "Edit rule" if rule else "Split Rules" }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ "Edit rule" if rule else "Add a rule" }}</h1>
-      <p class="muted">One rule per destination. Lower priority numbers run first.</p>
+      <h1>{{ "Edit split rule" if rule else "Split Rules" }}</h1>
+      <p class="muted">Configure automatic distribution of incoming funds. Lower priority numbers run first.</p>
     </div>
-    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
   </div>
 
   {% if not wallets and not beneficiaries %}
     <div class="card empty">
+      <div class="empty-icon">{{ icon("sliders", 26) }}</div>
       <h2>Create a destination first</h2>
       <p>A rule needs a savings wallet or a verified bank beneficiary.</p>
       <div class="row" style="justify-content:center">
@@ -21,13 +23,32 @@
   {% else %}
     {% set selected_destination = values.get('destination', '') %}
     {% set is_active = values.get('active') in [true, 'on', '1', 'true', 'yes'] %}
+    {% set is_percent = values.get('split_type') == 'percent' %}
 
     <div class="card form-card">
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="field">
-          <label for="destination">Goes to</label>
+          <label for="destination">Destination type *</label>
+          <div class="type-tiles">
+            <label class="type-tile">
+              <input type="radio" name="_kind" value="wallet" {{ 'checked' if selected_destination.startswith('wallet:') or not selected_destination }}>
+              <span class="tile-icon">{{ icon("wallet", 17) }}</span>
+              <span>
+                <strong>Move to wallet</strong>
+                <span>Internal budget, savings account.</span>
+              </span>
+            </label>
+            <label class="type-tile">
+              <input type="radio" name="_kind" value="beneficiary" {{ 'checked' if selected_destination.startswith('beneficiary:') }}>
+              <span class="tile-icon">{{ icon("bank", 17) }}</span>
+              <span>
+                <strong>Send to beneficiary</strong>
+                <span>External bank payout.</span>
+              </span>
+            </label>
+          </div>
           <select id="destination" name="destination" required>
             <option value="">Choose a destination</option>
             {% if wallets %}
@@ -55,25 +76,29 @@
         </div>
 
         <div class="field">
-          <label for="split_type">How much</label>
-          <select id="split_type" name="split_type">
-            <option value="fixed" {{ 'selected' if values.get('split_type') == 'fixed' }}>Fixed amount (₦)</option>
-            <option value="percent" {{ 'selected' if values.get('split_type') == 'percent' }}>Percent of salary (%)</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="value" id="value-label">Amount (₦)</label>
-          <input id="value" type="number" name="value" step="0.01" min="0" required
-                 value="{{ values.get('value', '') }}">
-          <div class="hint" id="value-hint">Up to 2 decimal places.</div>
-        </div>
-
-        <div class="field">
           <label for="priority">Priority</label>
           <input id="priority" type="number" name="priority" min="1" max="999" required
                  value="{{ values.get('priority', 100) }}">
           <div class="hint">Lower runs first. For example, rent before savings.</div>
+        </div>
+
+        <div class="field">
+          <label>Allocation method &amp; value *</label>
+          <div class="row" style="align-items:flex-start; gap:.75rem">
+            <div class="seg-radio">
+              <label>
+                <input type="radio" name="split_type" value="fixed" {{ 'checked' if not is_percent }}> Fixed
+              </label>
+              <label>
+                <input type="radio" name="split_type" value="percent" {{ 'checked' if is_percent }}> Percent
+              </label>
+            </div>
+            <div style="flex:1; min-width:160px">
+              <input id="value" type="number" name="value" step="0.01" min="0" required
+                     placeholder="amount in naira" value="{{ values.get('value', '') }}">
+            </div>
+          </div>
+          <div class="hint" id="value-hint">Up to 2 decimal places.</div>
         </div>
 
         <div class="field">
@@ -85,31 +110,51 @@
         </div>
 
         <div class="row">
-          <button type="submit" class="btn btn-primary">{{ "Save changes" if rule else "Add rule" }}</button>
-          <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-block">{{ "Save changes" if rule else "Activate Split Rule" }}</button>
         </div>
+        <p class="hint" style="text-align:center">
+          <a href="{{ url_for('dashboard.index') }}">Cancel</a>
+        </p>
       </form>
     </div>
 
     <script nonce="{{ csp_nonce }}">
-      // Explains what the value box means for the chosen split type.
+      // Switches the value hint between naira and percent, and filters the
+      // destination list to the chosen type so the choice stays simple.
       (function () {
-        var splitType = document.getElementById('split_type');
-        var valueLabel = document.getElementById('value-label');
-        var valueHint = document.getElementById('value-hint');
+        var radios = document.querySelectorAll('input[name="split_type"]');
+        var hint = document.getElementById('value-hint');
+        var value = document.getElementById('value');
+        var destination = document.getElementById('destination');
+        var kinds = document.querySelectorAll('input[name="_kind"]');
 
-        function refresh() {
-          if (splitType.value === 'percent') {
-            valueLabel.textContent = 'Percent of salary';
-            valueHint.textContent = 'A whole number from 1 to 100.';
-          } else {
-            valueLabel.textContent = 'Amount (₦)';
-            valueHint.textContent = 'Up to 2 decimal places.';
+        function refreshHint() {
+          var percent = document.querySelector('input[name="split_type"]:checked').value === 'percent';
+          hint.textContent = percent
+            ? 'A whole number from 1 to 100.'
+            : 'Up to 2 decimal places.';
+          value.placeholder = percent ? 'percent of salary' : 'amount in naira';
+        }
+
+        function refreshKinds() {
+          var kind = document.querySelector('input[name="_kind"]:checked').value;
+          var groups = destination.querySelectorAll('optgroup');
+          for (var i = 0; i < groups.length; i++) {
+            var label = groups[i].getAttribute('label').toLowerCase();
+            var show = (kind === 'wallet' && label.indexOf('wallet') !== -1)
+              || (kind === 'beneficiary' && label.indexOf('beneficiar') !== -1);
+            groups[i].hidden = !show;
+            groups[i].disabled = !show;
+          }
+          if (destination.selectedOptions[0] && destination.selectedOptions[0].parentElement.disabled) {
+            destination.value = '';
           }
         }
 
-        splitType.addEventListener('change', refresh);
-        refresh();
+        for (var i = 0; i < radios.length; i++) { radios[i].addEventListener('change', refreshHint); }
+        for (var j = 0; j < kinds.length; j++) { kinds[j].addEventListener('change', refreshKinds); }
+        refreshHint();
+        refreshKinds();
       })();
     </script>
   {% endif %}

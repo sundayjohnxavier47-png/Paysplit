@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Salary splitting, automated{% endblock %}
 
 {% block hero %}
   <section class="hero">
     <div class="container">
-      <p class="eyebrow">Automatic salary splitting</p>
-      <h1>Your salary lands once. PaySplit sends it where it should go.</h1>
+      <p class="eyebrow">Automatic salary partition</p>
+      <h1>We automate salary partitions that ignite financial clarity.</h1>
       <p class="lead">
         Get a dedicated collection account, save for goals, pay people you trust,
         and keep a clear double-entry record of every kobo. Every rule runs in
@@ -24,28 +25,30 @@
 {% endblock %}
 
 {% block content %}
-  <h2>How it works</h2>
   <div class="grid grid-3">
     <div class="card">
       <div class="step-number">1</div>
       <h2>Verify your identity</h2>
-      <p class="muted">Complete BVN or NIN and a liveness check, then open your dedicated HePaid collection account.</p>
+      <p class="muted small">Complete BVN or NIN and a liveness check, then open your dedicated HePaid collection account.</p>
     </div>
     <div class="card">
       <div class="step-number">2</div>
       <h2>Set your destinations</h2>
-      <p class="muted">Create savings wallets and add bank beneficiaries. Every account is name-checked before it is saved.</p>
+      <p class="muted small">Create savings wallets and add bank beneficiaries. Every account is name-checked before it is saved.</p>
     </div>
     <div class="card">
       <div class="step-number">3</div>
       <h2>Let the rules run</h2>
-      <p class="muted">When a salary pay-in is confirmed, PaySplit pays your rules in priority order and records every movement.</p>
+      <p class="muted small">When a salary pay-in is confirmed, PaySplit pays your rules in priority order and records every movement.</p>
     </div>
   </div>
 
   <div class="card">
-    <h2>Example: a ₦600,000 salary</h2>
-    <p class="muted">Priority 1 is paid first. If the money runs out, later rules are skipped or partly paid, and the reason is shown.</p>
+    <div class="section-title">
+      <h2>Example: a ₦600,000 salary</h2>
+      <span class="badge badge-info">Priority order</span>
+    </div>
+    <p class="muted small">Priority 1 is paid first. If the money runs out, later rules are skipped or partly paid, and the reason is shown.</p>
     <div class="table-wrap">
       <table class="data">
         <tr><th>Priority</th><th>Rule</th><th>Goes to</th><th class="num">Amount</th></tr>
@@ -54,7 +57,7 @@
         <tr><td>3</td><td>Emergency fund (fixed)</td><td>Your wallet</td><td class="num">₦200,000.00</td></tr>
       </table>
     </div>
-    <p class="muted" style="margin-top:1rem">
+    <p class="muted small" style="margin-top:1rem">
       The unallocated remainder stays in your collection account. It is never silently moved.
     </p>
   </div>

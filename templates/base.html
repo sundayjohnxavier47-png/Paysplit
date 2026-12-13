@@ -1,3 +1,4 @@
+{% from "_icons.html" import icon %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,29 +22,38 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  {% set signed_in = session.get("user_id") %}
+  {% set active = request.endpoint %}
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">₦</span> PaySplit</a>
       <nav class="nav" aria-label="Main navigation">
-        {% if session.get("user_id") %}
-          <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if request.endpoint == 'dashboard.index' }}">Dashboard</a>
-          <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('setup.') and 'wallet' in request.endpoint }}">Wallets</a>
-          <a href="{{ url_for('setup.beneficiaries') }}" class="{{ 'active' if request.endpoint and 'beneficiar' in request.endpoint }}">Beneficiaries</a>
-          <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if request.endpoint == 'dashboard.history' }}">History</a>
-          <a href="{{ url_for('dashboard.notifications') }}" class="{{ 'active' if request.endpoint == 'dashboard.notifications' }}">
-            Notifications
-            {% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}
-          </a>
-          <a href="{{ url_for('auth.settings') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('auth.settings') or request.endpoint in ('auth.update_profile', 'auth.change_password') }}">Settings</a>
-          <form method="post" action="{{ url_for('auth.logout') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
-          </form>
-        {% else %}
-          <a href="{{ url_for('auth.login') }}">Log in</a>
-          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Sign up</a>
+        {% if signed_in %}
+          <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if active == 'dashboard.index' }}">Dashboard</a>
+          <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if active == 'dashboard.history' }}">History</a>
+          <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if active and active.startswith('setup.') and 'wallet' in active }}">Destination</a>
+          <a href="{{ url_for('setup.new_rule') }}" class="{{ 'active' if active in ('setup.new_rule', 'setup.edit_rule') }}">Split Rules</a>
         {% endif %}
-        <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm" aria-label="Switch between light and dark mode">Dark</button>
+        <span class="nav-actions">
+          {% if signed_in %}
+            <a class="nav-icon" href="{{ url_for('dashboard.notifications') }}"
+               aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+              {{ icon("bell") }}
+              {% if unread_notifications %}<span class="nav-count">{{ unread_notifications }}</span>{% endif %}
+            </a>
+            <a class="nav-icon" href="{{ url_for('auth.settings') }}" aria-label="Settings">{{ icon("gear") }}</a>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-ghost btn-sm" title="Log out">{{ icon("logout", 16) }} <span class="logout-label">Log out</span></button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}">Log in</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Sign up</a>
+          {% endif %}
+          <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm" aria-label="Switch between light and dark mode">
+            <span id="theme-icon">{{ icon("moon", 16) }}</span>
+          </button>
+        </span>
       </nav>
     </div>
   </header>
@@ -66,14 +76,36 @@
     PaySplit · Flask · Payments run in the HePaid sandbox, so no real money moves.
   </footer>
 
+  {% if signed_in %}
+    <nav class="bottom-nav" aria-label="Quick navigation">
+      <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if active == 'dashboard.index' }}">
+        <span class="bi">{{ icon("home", 20) }}</span>Home
+      </a>
+      <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if active == 'dashboard.history' }}">
+        <span class="bi">{{ icon("history", 20) }}</span>History
+      </a>
+      <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if active and active.startswith('setup.') and 'wallet' in active }}">
+        <span class="bi">{{ icon("wallet", 20) }}</span>Destination
+      </a>
+      <a href="{{ url_for('setup.new_rule') }}" class="{{ 'active' if active in ('setup.new_rule', 'setup.edit_rule') }}">
+        <span class="bi">{{ icon("sliders", 20) }}</span>Split Rules
+      </a>
+    </nav>
+  {% endif %}
+
   <script nonce="{{ csp_nonce }}">
-    // The toggle button: flips the theme, remembers it, and updates its own label.
+    // The toggle button: flips the theme, remembers it, and swaps its icon.
     (function () {
       var button = document.getElementById('theme-toggle');
+      var iconSlot = document.getElementById('theme-icon');
       var root = document.documentElement;
+      var moon = '{{ icon("moon", 16) }}';
+      var sun = '{{ icon("sun", 16) }}';
 
       function updateLabel() {
-        button.textContent = root.getAttribute('data-theme') === 'dark' ? '☀ Light' : '☾ Dark';
+        var dark = root.getAttribute('data-theme') === 'dark';
+        iconSlot.innerHTML = dark ? sun : moon;
+        button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
       }
 
       button.addEventListener('click', function () {

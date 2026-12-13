@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Identity verification{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -6,35 +7,45 @@
       <h1>Identity verification</h1>
       <p class="muted">Dojah checks your BVN or NIN and a live selfie. Required before any money can move.</p>
     </div>
-    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
   </div>
 
-  {% if kyc %}
-    <div class="card">
-      <h2>Your KYC status</h2>
-      <p>
-        <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
-        <span class="muted">
-          {{ kyc.id_type | upper }} ending {{ kyc.id_last4 }}
-        </span>
-      </p>
-      {% if kyc.rejection_reason %}
-        <p class="muted">{{ kyc.rejection_reason }}</p>
-      {% endif %}
-      {% if kyc.status == "approved" %}
-        <p>Your identity is approved. The next step is a dedicated collection account.</p>
-        <a class="btn btn-primary" href="{{ url_for('kyc.collection_account') }}">Go to collection account</a>
-      {% elif kyc.status == "rejected" %}
-        <p class="muted">You can try again with a clearer selfie and the correct number.</p>
-      {% else %}
-        <p class="muted">Verification is still in progress. Check back shortly.</p>
-      {% endif %}
+  <div class="card form-card">
+    <div class="stepper" aria-label="Verification steps">
+      <div class="step {{ 'done' if kyc and kyc.status == 'approved' else 'current' }}">
+        <span class="dot">1</span><span class="small">Profile basics</span>
+      </div>
+      <span class="line"></span>
+      <div class="step {{ 'done' if kyc and kyc.status == 'approved' }}">
+        <span class="dot">2</span><span class="small">Identity</span>
+      </div>
+      <span class="line"></span>
+      <div class="step {{ 'done' if kyc and kyc.status == 'approved' }}">
+        <span class="dot">3</span><span class="small">Liveness</span>
+      </div>
     </div>
-  {% endif %}
 
-  {% if not kyc or kyc.status != "approved" %}
-    <div class="card form-card">
-      <h2>{{ "Try verification again" if kyc else "Verify your identity" }}</h2>
+    {% if kyc %}
+      <div class="list-row" style="border:none;background:var(--surface-2);margin-bottom:1rem">
+        <span class="icon-chip {{ 'wallet' if kyc.status == 'approved' else 'danger' }}">{{ icon("shield", 18) }}</span>
+        <div class="body">
+          <div class="title">KYC status</div>
+          <div class="sub">{{ kyc.id_type | upper }} ending {{ kyc.id_last4 }}{% if kyc.rejection_reason %} · {{ kyc.rejection_reason }}{% endif %}</div>
+        </div>
+        <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+      </div>
+      {% if kyc.status == "approved" %}
+        <p class="muted small">Your identity is approved. The next step is a dedicated collection account.</p>
+        <a class="btn btn-primary btn-block" href="{{ url_for('kyc.collection_account') }}">Continue to collection account</a>
+      {% elif kyc.status == "rejected" %}
+        <p class="muted small">You can try again with a clearer selfie and the correct number.</p>
+      {% else %}
+        <p class="muted small">Verification is still in progress. Check back shortly.</p>
+      {% endif %}
+    {% endif %}
+
+    {% if not kyc or kyc.status != "approved" %}
+      <h2 style="margin-top:1.25rem">{{ "Try verification again" if kyc else "Verify your identity" }}</h2>
       <form method="post" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -54,16 +65,16 @@
         </div>
 
         <div class="field">
-          <label for="selfie">Selfie</label>
+          <label for="selfie">Selfie (liveness)</label>
           <input id="selfie" type="file" name="selfie" accept="image/jpeg,image/png" capture="user" required>
           <div class="hint">JPG or PNG, under 5 MB. A clear, well-lit face works best.</div>
         </div>
 
         <div class="row">
-          <button type="submit" class="btn btn-primary">Verify with Dojah</button>
-          <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-block">{{ icon("shield", 15) }} Verify with Dojah</button>
         </div>
+        <p class="hint" style="text-align:center"><a href="{{ url_for('dashboard.index') }}">Skip for now</a></p>
       </form>
-    </div>
-  {% endif %}
+    {% endif %}
+  </div>
 {% endblock %}

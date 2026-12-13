@@ -1,24 +1,50 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-  <div class="card auth-card">
-    <h1>Welcome back</h1>
-    <p class="muted">Log in to manage your split rules.</p>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field">
-        <label for="email">Email</label>
-        <input id="email" type="email" name="email" required autofocus>
-      </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <input id="password" type="password" name="password" required>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">Log in</button>
-    </form>
-    <p class="muted" style="margin-top:1rem">
-      <a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+  <div class="auth-shell">
+    <p class="auth-top">Don't have an account? <a href="{{ url_for('auth.register') }}">Sign up</a></p>
+    <div class="card">
+      <h1 class="auth-title">Welcome back!</h1>
+      <p class="auth-sub">Enter your details to log in to your account.</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" name="email" placeholder="Enter your email" required autofocus
+                 autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="searchbar" style="padding:.2rem .35rem .2rem .9rem">
+            <input id="password" type="password" name="password" placeholder="Enter your password"
+                   required autocomplete="current-password" style="padding:.55rem 0">
+            <button type="button" class="btn btn-ghost btn-sm pw-toggle" data-target="password"
+                    aria-label="Show password">{{ icon("eye", 16) }}</button>
+          </div>
+        </div>
+        <div class="row between" style="margin-bottom:1rem">
+          <span class="small muted">Keep me logged in</span>
+          <a class="small" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+      </form>
+    </div>
+    <p class="auth-top" style="margin-top:1.25rem">
+      <a href="{{ url_for('home') }}">← Back to home</a>
     </p>
-    <p class="muted">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
   </div>
+
+  <script nonce="{{ csp_nonce }}">
+    // Show/hide password. Small convenience only; nothing security-relevant.
+    (function () {
+      var buttons = document.querySelectorAll('.pw-toggle');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener('click', function () {
+          var input = document.getElementById(this.getAttribute('data-target'));
+          input.type = input.type === 'password' ? 'text' : 'password';
+        });
+      }
+    })();
+  </script>
 {% endblock %}

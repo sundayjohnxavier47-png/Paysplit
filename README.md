@@ -213,9 +213,11 @@ These are deliberate cuts for the deadline:
 - No full admin console; reconciliation is a CLI command and a token-protected
   URL.
 - No MFA or OpenAPI document.
-- The UI is functional and follows the same information architecture as the
-  provided Figma, but it is not a pixel-for-pixel match (the Figma file is
-  private and needed an authenticated session).
+- The web UI follows the provided Figma design system: blue primary, soft
+  blue-grey canvas, white rounded cards, a dark dashboard header, stat tiles,
+  a salary-partition donut, month-grouped history with search and filter chips,
+  and a mobile bottom navigation. It is a responsive implementation of the
+  supplied screens, not a pixel-for-pixel export.
 - Render's free web service sleeps when idle; the hourly scheduler pauses and
   catches up on wake. The daily GitHub Action helps.
 - The split is one run per user per month. Extra pay-ins in the same month stay

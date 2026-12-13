@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Collection account{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -6,31 +7,33 @@
       <h1>Collection account</h1>
       <p class="muted">Your salary is paid into this dedicated HePaid virtual account.</p>
     </div>
-    <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
   </div>
 
   {% if account %}
     <div class="card">
-      <h2>Account status</h2>
-      <p><span class="badge badge-{{ account.status }}">{{ account.status }}</span></p>
+      <div class="section-title">
+        <h2>Account details</h2>
+        <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+      </div>
       {% if account.status == "active" %}
-        <p class="muted">Share these details with your employer or anyone paying your salary:</p>
+        <div class="stat-card" style="box-shadow:none;background:var(--surface-2);border:none;margin-bottom:1rem">
+          <div class="stat-top"><span>Account number</span>{{ icon("bank", 16) }}</div>
+          <div class="stat-value num">{{ account.account_number or "—" }}</div>
+          <div class="stat-sub">{{ account.account_name or "—" }} · {{ account.bank_name or "—" }}</div>
+        </div>
+        <p class="muted small">Share these details with your employer or anyone paying your salary. A confirmed transfer starts your split automatically.</p>
         <div class="table-wrap">
-          <table class="data">
-            <tr><th>Bank</th><td>{{ account.bank_name or "—" }}</td></tr>
-            <tr><th>Account number</th><td><strong>{{ account.account_number or "—" }}</strong></td></tr>
-            <tr><th>Account name</th><td>{{ account.account_name or "—" }}</td></tr>
+          <table class="data kv">
             <tr><th>Reference</th><td><code>{{ account.provider_reference }}</code></td></tr>
           </table>
         </div>
-        <p class="hint">A confirmed transfer into this account starts your split automatically.</p>
       {% elif account.status == "failed" %}
-        <p class="muted">
-          {{ account.failure_reason or "HePaid could not create the account." }}
-          You can retry below.
+        <p class="muted small">
+          {{ account.failure_reason or "HePaid could not create the account." }} You can retry below.
         </p>
       {% else %}
-        <p class="muted">HePaid is still setting up the account. You can retry to check the latest status.</p>
+        <p class="muted small">HePaid is still setting up the account. You can retry to check the latest status.</p>
       {% endif %}
     </div>
   {% endif %}
@@ -38,18 +41,18 @@
   {% if not account or account.status != "active" %}
     <div class="card form-card">
       <h2>{{ "Retry account creation" if account else "Create your collection account" }}</h2>
-      <p class="muted">
+      <p class="muted small">
         HePaid needs the same BVN or NIN you verified with. It is sent straight to
         HePaid and is not stored by PaySplit.
       </p>
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
-          <label for="id_number">{{ kyc.id_type | upper }}</label>
+          <label for="id_number">{{ kyc.id_type | upper if kyc else "BVN or NIN" }}</label>
           <input id="id_number" type="text" name="id_number" inputmode="numeric"
                  pattern="[0-9]{11}" maxlength="11" required placeholder="11 digits">
         </div>
-        <button type="submit" class="btn btn-primary">Create collection account</button>
+        <button type="submit" class="btn btn-primary btn-block">Create collection account</button>
       </form>
     </div>
   {% endif %}

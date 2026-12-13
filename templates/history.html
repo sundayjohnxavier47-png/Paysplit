@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}History{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,140 +8,140 @@
       <p class="muted">Salary pay-ins and every rule payment, newest first.</p>
     </div>
     <div class="row">
-      <a class="btn btn-outline" href="{{ url_for('dashboard.statement_csv', status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Download CSV</a>
-      <a class="btn btn-outline" href="{{ url_for('dashboard.export_json') }}">Export my data</a>
-      <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.statement_csv', status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">{{ icon("download", 15) }} Download CSV</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.export_json') }}">{{ icon("receipt", 15) }} Export my data</a>
     </div>
   </div>
 
   <div class="card">
-    <h2>Filter</h2>
-    <form method="get" class="filter-form">
-      <div class="field">
-        <label for="status">Status</label>
-        <select id="status" name="status">
-          <option value="">All statuses</option>
-          {% for value in ["pending", "success", "failed", "reversed", "retrying", "skipped"] %}
-            <option value="{{ value }}" {{ 'selected' if filters.get('status') == value }}>{{ value }}</option>
-          {% endfor %}
-        </select>
+    <form method="get" class="stack">
+      <div class="searchbar">
+        <span class="icon">{{ icon("search", 17) }}</span>
+        <input type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Search destination, reference or note">
+        <input type="hidden" name="status" value="{{ filters.get('status', '') }}">
+        <input type="hidden" name="cycle" value="{{ filters.get('cycle', '') }}">
+        <input type="hidden" name="destination" value="{{ filters.get('destination', '') }}">
       </div>
-      <div class="field">
-        <label for="cycle">Month</label>
-        <select id="cycle" name="cycle">
-          <option value="">All months</option>
-          {% for value in cycles %}
-            <option value="{{ value }}" {{ 'selected' if filters.get('cycle') == value }}>{{ value }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="destination">Destination</label>
-        <select id="destination" name="destination">
-          <option value="">All destinations</option>
-          <option value="wallet" {{ 'selected' if filters.get('destination') == 'wallet' }}>Savings wallet</option>
-          <option value="beneficiary" {{ 'selected' if filters.get('destination') == 'beneficiary' }}>Bank beneficiary</option>
-        </select>
-      </div>
-      <div class="field filter-actions">
-        <button type="submit" class="btn btn-primary">Apply</button>
-        <a class="btn btn-outline" href="{{ url_for('dashboard.history') }}">Clear</a>
+      <div class="row between">
+        <div class="chips" role="group" aria-label="Filter by destination">
+          <a class="chip {{ 'active' if not filters.get('destination') }}" href="{{ url_for('dashboard.history', status=filters.get('status'), cycle=filters.get('cycle')) }}">All</a>
+          <a class="chip {{ 'active' if filters.get('destination') == 'wallet' }}" href="{{ url_for('dashboard.history', status=filters.get('status'), cycle=filters.get('cycle'), destination='wallet') }}">Wallets</a>
+          <a class="chip {{ 'active' if filters.get('destination') == 'beneficiary' }}" href="{{ url_for('dashboard.history', status=filters.get('status'), cycle=filters.get('cycle'), destination='beneficiary') }}">Transfer</a>
+        </div>
+        <div class="row">
+          <select name="cycle" aria-label="Month" style="width:auto; padding:.5rem 2.2rem .5rem .75rem">
+            <option value="">All months</option>
+            {% for value in cycles %}
+              <option value="{{ value }}" {{ 'selected' if filters.get('cycle') == value }}>{{ value }}</option>
+            {% endfor %}
+          </select>
+          <select name="status" aria-label="Status" style="width:auto; padding:.5rem 2.2rem .5rem .75rem">
+            <option value="">All statuses</option>
+            {% for value in ["pending", "success", "failed", "reversed", "retrying", "skipped"] %}
+              <option value="{{ value }}" {{ 'selected' if filters.get('status') == value }}>{{ value }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">{{ icon("search", 14) }} Apply</button>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history') }}">Clear</a>
+        </div>
       </div>
     </form>
   </div>
 
   <div class="card">
-    <h2>Salary pay-ins</h2>
+    <div class="section-title">
+      <h2>Salary pay-ins</h2>
+      <span class="muted small">{{ pay_ins | length }} recent</span>
+    </div>
     {% if pay_ins %}
-      <div class="table-wrap">
-        <table class="data">
-          <tr><th>Date (UTC)</th><th>Reference</th><th>From</th><th class="num">Amount</th><th>Split</th></tr>
-          {% for pay_in in pay_ins %}
-            <tr>
-              <td>{{ (pay_in.paid_at or pay_in.created_at).strftime("%d %b %Y, %H:%M") }}</td>
-              <td><code>{{ pay_in.provider_reference }}</code></td>
-              <td>{{ pay_in.sender_name or "Unknown sender" }}</td>
-              <td class="num">{{ pay_in.amount | naira }}</td>
-              <td>
-                {% if pay_in.split_run_id %}
-                  <span class="badge badge-success">Split run #{{ pay_in.split_run_id }}</span>
-                {% else %}
-                  <span class="badge badge-pending">Waiting for split</span>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </table>
+      <div class="list">
+        {% for pay_in in pay_ins %}
+          <div class="list-row">
+            <span class="icon-chip wallet">{{ icon("trend-up", 18) }}</span>
+            <div class="body">
+              <div class="title">{{ pay_in.sender_name or "Unknown sender" }}</div>
+              <div class="sub">{{ (pay_in.paid_at or pay_in.created_at).strftime("%d %b %Y, %H:%M") }} · <code>{{ pay_in.provider_reference }}</code></div>
+            </div>
+            <div class="right">
+              <div class="amount num">{{ pay_in.amount | naira }}</div>
+              {% if pay_in.split_run_id %}
+                <span class="badge badge-success">Split run #{{ pay_in.split_run_id }}</span>
+              {% else %}
+                <span class="badge badge-pending">Waiting for split</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
       </div>
     {% else %}
       <div class="empty">
-        <p>No salary pay-ins yet. They appear here when HePaid confirms a transfer into your collection account.</p>
+        <div class="empty-icon">{{ icon("trend-up", 26) }}</div>
+        <p>No salary pay-ins yet. They appear when HePaid confirms a transfer into your collection account.</p>
       </div>
     {% endif %}
   </div>
 
   <div class="card">
-    <div class="row between">
+    <div class="section-title">
       <h2>Rule payments</h2>
-      <strong>Moved successfully: {{ total | naira }}</strong>
+      <strong class="num">Moved successfully: {{ total | naira }}</strong>
     </div>
     {% if disbursements %}
-      <div class="table-wrap">
-        <table class="data">
-          <tr>
-            <th>Date (UTC)</th>
-            <th>Cycle</th>
-            <th>Destination</th>
-            <th class="num">Requested</th>
-            <th class="num">Paid</th>
-            <th>Status</th>
-            <th>Detail</th>
-            <th>Actions</th>
-          </tr>
-          {% for item in disbursements %}
-            <tr>
-              <td>{{ item.created_at.strftime("%d %b %Y, %H:%M") }}</td>
-              <td>{{ item.cycle }}</td>
-              <td>
-                {% if item.destination_type == "wallet" %}
-                  <span class="badge badge-savings">Savings · {{ item.destination_name }}</span>
-                {% else %}
-                  <span class="badge badge-external">{{ item.destination_name }} · ••••{{ item.destination_last4 }}</span>
-                {% endif %}
-              </td>
-              <td class="num">{{ item.desired_amount | naira }}</td>
-              <td class="num">{{ item.amount | naira }}</td>
-              <td>
-                <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
-                {% if item.outcome != "full" %}
-                  <span class="badge badge-pending">{{ item.outcome }}</span>
-                {% endif %}
-              </td>
-              <td class="muted">{{ item.failure_reason or "" }}</td>
-              <td>
-                <div class="actions">
-                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">View</a>
-                  <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.receipt', disbursement_id=item.id) }}">Receipt</a>
-                </div>
-              </td>
-            </tr>
-          {% endfor %}
-        </table>
+      {% set months = namespace(current="") %}
+      <div class="list">
+        {% for item in disbursements %}
+          {% set month = item.created_at.strftime("%B %Y") %}
+          {% if month != months.current %}
+            {% set months.current = month %}
+            <div class="month-label">{{ month }}</div>
+          {% endif %}
+          {% set amount = item.amount %}
+          {% if amount is number and amount < 0 %}
+            {% set shown = -amount %}
+          {% else %}
+            {% set shown = amount %}
+          {% endif %}
+          <div class="list-row">
+            <span class="icon-chip {{ 'wallet' if item.destination_type == 'wallet' else 'bank' }}">
+              {{ icon("wallet" if item.destination_type == "wallet" else "bank", 18) }}
+            </span>
+            <div class="body">
+              <div class="title">
+                {% if item.destination_type == "wallet" %}Savings · {{ item.destination_name }}
+                {% else %}{{ item.destination_name }} · ••••{{ item.destination_last4 }}{% endif %}
+              </div>
+              <div class="sub">
+                {{ item.created_at.strftime("%d %b %Y") }}
+                {% if item.outcome != "full" %} · {{ item.outcome }}{% endif %}
+                {% if item.failure_reason %} · {{ item.failure_reason }}{% endif %}
+              </div>
+            </div>
+            <div class="right">
+              <div class="amount num">-{{ shown | naira }}</div>
+              <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+            </div>
+            <div class="actions">
+              <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">View</a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.receipt', disbursement_id=item.id) }}">Receipt</a>
+            </div>
+          </div>
+        {% endfor %}
       </div>
 
       {% if pagination.pages > 1 %}
         <nav class="pagination" aria-label="History pages">
           {% if pagination.has_prev %}
-            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.prev_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Previous</a>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.prev_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination'), q=filters.get('q')) }}">Previous</a>
           {% endif %}
-          <span class="muted">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+          <span class="muted small">Page {{ pagination.page }} of {{ pagination.pages }}</span>
           {% if pagination.has_next %}
-            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.next_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination')) }}">Next</a>
+            <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history', page=pagination.next_num, status=filters.get('status'), cycle=filters.get('cycle'), destination=filters.get('destination'), q=filters.get('q')) }}">Next</a>
           {% endif %}
         </nav>
       {% endif %}
     {% else %}
       <div class="empty">
+        <div class="empty-icon">{{ icon("history", 26) }}</div>
         <p>No payments match these filters.</p>
         <a class="btn btn-outline" href="{{ url_for('dashboard.history') }}">Clear filters</a>
       </div>

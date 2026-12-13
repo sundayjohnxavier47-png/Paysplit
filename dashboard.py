@@ -40,6 +40,7 @@ def _filtered_disbursements(user, args):
     status = (args.get("status") or "").strip()
     cycle = (args.get("cycle") or "").strip()
     destination = (args.get("destination") or "").strip()
+    search = (args.get("q") or "").strip()
 
     if status in ("pending", "success", "failed", "reversed", "retrying", "skipped"):
         query = query.filter_by(status=status)
@@ -47,6 +48,16 @@ def _filtered_disbursements(user, args):
         query = query.filter_by(cycle=cycle)
     if destination in ("wallet", "beneficiary"):
         query = query.filter_by(destination_type=destination)
+    if search:
+        # A simple, index-friendly "contains" search over the fields a user can see.
+        pattern = "%{}%".format(search)
+        query = query.filter(
+            db.or_(
+                Disbursement.destination_name.ilike(pattern),
+                Disbursement.provider_reference.ilike(pattern),
+                Disbursement.failure_reason.ilike(pattern),
+            )
+        )
     return query
 
 
@@ -72,6 +83,7 @@ def index():
         can_disburse=can_disburse(user),
         kyc=user.kyc,
         account=user.collection_account,
+        email_verified=user.email_verified_at is not None,
     )
 
 
@@ -181,6 +193,7 @@ def history():
         "status": request.args.get("status", ""),
         "cycle": request.args.get("cycle", ""),
         "destination": request.args.get("destination", ""),
+        "q": request.args.get("q", ""),
     }
     return render_template(
         "history.html",

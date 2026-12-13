@@ -1,32 +1,49 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Sign up{% endblock %}
 {% block content %}
-  <div class="card auth-card">
-    <h1>Create your account</h1>
-    <p class="muted">Set up your salary split in a few minutes. No card needed.</p>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field">
-        <label for="full_name">Full name</label>
-        <input id="full_name" type="text" name="full_name" maxlength="120" required autofocus
-               autocomplete="name" value="{{ request.form.get('full_name', '') }}">
-        <div class="hint">This is the name your collection account will use.</div>
-      </div>
-      <div class="field">
-        <label for="email">Email</label>
-        <input id="email" type="email" name="email" required autocomplete="email"
-               value="{{ request.form.get('email', '') }}">
-      </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <input id="password" type="password" name="password" required minlength="8"
-               autocomplete="new-password">
-        <div class="hint">At least 8 characters.</div>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">Sign up</button>
-    </form>
-    <p class="muted" style="margin-top:1rem">Already registered?
-      <a href="{{ url_for('auth.login') }}">Log in</a>
-    </p>
+  <div class="auth-shell">
+    <p class="auth-top">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+    <div class="card">
+      <h1 class="auth-title">Create Account</h1>
+      <p class="auth-sub">Set up your salary split in a few minutes. No card needed.</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input id="full_name" type="text" name="full_name" maxlength="120" required autofocus
+                 autocomplete="name" placeholder="e.g. John Doe"
+                 value="{{ request.form.get('full_name', '') }}">
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" type="email" name="email" required autocomplete="email"
+                 placeholder="e.g. john@gmail.com" value="{{ request.form.get('email', '') }}">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="searchbar" style="padding:.2rem .35rem .2rem .9rem">
+            <input id="password" type="password" name="password" required minlength="8"
+                   autocomplete="new-password" placeholder="At least 8 characters" style="padding:.55rem 0">
+            <button type="button" class="btn btn-ghost btn-sm pw-toggle" data-target="password"
+                    aria-label="Show password">{{ icon("eye", 16) }}</button>
+          </div>
+          <div class="hint">This is the name your collection account will use.</div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Sign Up</button>
+      </form>
+    </div>
   </div>
+
+  <script nonce="{{ csp_nonce }}">
+    (function () {
+      var buttons = document.querySelectorAll('.pw-toggle');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener('click', function () {
+          var input = document.getElementById(this.getAttribute('data-target'));
+          input.type = input.type === 'password' ? 'text' : 'password';
+        });
+      }
+    })();
+  </script>
 {% endblock %}

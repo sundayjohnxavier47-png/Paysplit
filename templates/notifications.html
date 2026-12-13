@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Notifications{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,36 +11,43 @@
       {% if unread_notifications %}
         <form method="post" action="{{ url_for('dashboard.mark_notifications_read') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-primary">Mark all as read</button>
+          <button type="submit" class="btn btn-primary btn-sm">{{ icon("check", 14) }} Mark all as read</button>
         </form>
       {% endif %}
-      <a class="btn btn-outline" href="{{ url_for('dashboard.index') }}">Back to dashboard</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
     </div>
   </div>
 
   {% if rows %}
-    {% for row in rows %}
-      <div class="card notification {{ 'unread' if row.read_at is none }}">
-        <div class="row between">
-          <h2>{{ row.title }}</h2>
-          <span class="badge badge-{{ 'pending' if row.read_at is none else 'active' }}">
-            {{ "New" if row.read_at is none else "Read" }}
-          </span>
-        </div>
-        <p class="muted">{{ row.created_at.strftime("%d %b %Y, %H:%M") }} · {{ row.kind }}</p>
-        <p>{{ row.body }}</p>
-        <div class="row">
-          {% if row.link %}
-            <a class="btn btn-outline btn-sm" href="{{ row.link }}">Open</a>
-          {% endif %}
-          {% if row.email_status %}
-            <span class="hint">Email: {{ row.email_status | replace("_", " ") }}</span>
-          {% endif %}
-        </div>
+    <div class="card">
+      <div class="chips">
+        <span class="chip active">All</span>
+        <a class="chip" href="{{ url_for('dashboard.notifications') }}">Unread</a>
       </div>
-    {% endfor %}
+      <div class="list" style="margin-top:1rem">
+        {% for row in rows %}
+          <div class="list-row">
+            <span class="icon-chip {{ 'wallet' if row.kind in ('split_executed', 'collection_account_ready') else ('danger' if 'failed' in row.kind or 'rejected' in row.kind else 'bank') }}">
+              {{ icon("check" if 'success' in row.kind or 'approved' in row.kind or 'verified' in row.kind else "bell", 18) }}
+            </span>
+            <div class="body">
+              <div class="title">
+                {{ row.title }}
+                {% if row.read_at is none %}<span class="dot" style="background:var(--primary)"></span>{% endif %}
+              </div>
+              <div class="sub">{{ row.created_at.strftime("%d %b %Y, %H:%M") }} · {{ row.body }}</div>
+            </div>
+            <div class="right">
+              <span class="badge badge-{{ 'pending' if row.read_at is none else 'active' }}">{{ "Unread" if row.read_at is none else "Read" }}</span>
+              {% if row.link %}<a class="small" href="{{ row.link }}">Open →</a>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
   {% else %}
     <div class="card empty">
+      <div class="empty-icon">{{ icon("bell", 26) }}</div>
       <p>No notifications yet.</p>
     </div>
   {% endif %}

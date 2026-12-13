@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Receipt #{{ item.id }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,19 +8,26 @@
       <p class="muted">PaySplit receipt #{{ item.id }}</p>
     </div>
     <div class="row">
-      <button type="button" id="print-btn" class="btn btn-primary">Print / save as PDF</button>
-      <a class="btn btn-outline" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">Back to detail</a>
+      <button type="button" id="print-btn" class="btn btn-primary btn-sm">{{ icon("download", 15) }} Print / save as PDF</button>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.disbursement_detail', disbursement_id=item.id) }}">{{ icon("arrow-left", 15) }} Detail</a>
     </div>
   </div>
 
-  <div class="card receipt">
-    <h2>PaySplit</h2>
-    <p class="muted">Salary splitting and payments</p>
+  <div class="card receipt" style="max-width:760px">
+    <div class="section-title">
+      <h2><span class="brand-mark" style="display:inline-grid;vertical-align:-8px;margin-right:.4rem">₦</span> PaySplit</h2>
+      <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+    </div>
+    <p class="muted small">Salary splitting and payments</p>
+
+    <div class="stat-card" style="box-shadow:none;background:var(--surface-2);border:none;margin:1rem 0">
+      <div class="stat-top"><span>Amount paid</span><span>PS-{{ "%06d" | format(item.id) }}</span></div>
+      <div class="stat-value num">{{ item.amount | naira }}</div>
+      <div class="stat-sub">{{ item.created_at.strftime("%d %B %Y, %H:%M") }} UTC</div>
+    </div>
 
     <div class="table-wrap">
-      <table class="data">
-        <tr><th>Receipt number</th><td>PS-{{ "%06d" | format(item.id) }}</td></tr>
-        <tr><th>Date (UTC)</th><td>{{ item.created_at.strftime("%d %B %Y, %H:%M") }}</td></tr>
+      <table class="data kv">
         <tr><th>Account holder</th><td>{{ user.full_name }}</td></tr>
         <tr><th>Email</th><td>{{ user.email }}</td></tr>
         <tr><th>Cycle</th><td>{{ item.cycle }}</td></tr>
@@ -28,12 +36,11 @@
         {% if item.destination_last4 %}<tr><th>Account</th><td>••••{{ item.destination_last4 }}</td></tr>{% endif %}
         <tr><th>Requested</th><td>{{ item.desired_amount | naira }}</td></tr>
         <tr><th>Paid</th><td><strong>{{ item.amount | naira }}</strong></td></tr>
-        <tr><th>Status</th><td>{{ item.status }}</td></tr>
         {% if item.provider_reference %}<tr><th>Provider reference</th><td><code>{{ item.provider_reference }}</code></td></tr>{% endif %}
       </table>
     </div>
 
-    <p class="muted" style="margin-top:1rem">
+    <p class="muted small" style="margin-top:1rem">
       This receipt was generated from PaySplit's double-entry ledger. Payments run
       in the provider sandbox, so no real money moved.
     </p>
