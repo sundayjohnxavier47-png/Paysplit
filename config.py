@@ -30,6 +30,12 @@ class Config:
     # Background timer. Tests and CLI-only work set this to 0.
     SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "1") == "1"
 
+    # Demo switches. "auto" (the default) uses a real sandbox when its
+    # credentials are present, otherwise the clearly labelled demo mode.
+    # Set to 1 to force demo, or 0 to force real.
+    DEMO_PAYMENTS = os.environ.get("DEMO_PAYMENTS", "auto").strip().lower()
+    DEMO_KYC = os.environ.get("DEMO_KYC", "auto").strip().lower()
+
     # HePaid payments sandbox. An empty key keeps the app bootable locally but
     # every provider call fails with a clear message.
     HEPAID_SECRET_KEY = os.environ.get("HEPAID_SECRET_KEY", "")
@@ -54,15 +60,6 @@ class Config:
     ZEPTOMAIL_API_TOKEN = os.environ.get("ZEPTOMAIL_API_TOKEN", "")
     ZEPTOMAIL_API_URL = os.environ.get(
         "ZEPTOMAIL_API_URL", "https://api.zeptomail.com/v1.1/email"
-    )
-
-    # Brevo (formerly Sendinblue). When this key is set it takes priority over
-    # ZeptoMail and SMTP, so transactional email runs over HTTPS on Render.
-    BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-    BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", os.environ.get("SMTP_FROM", ""))
-    BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "PaySplit")
-    BREVO_API_URL = os.environ.get(
-        "BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
     )
 
     # Secret for the token-protected daily job URL. Empty disables the URL.

@@ -102,7 +102,7 @@ def test_collection_account_is_created_without_storing_the_number(
     assert not hasattr(account, "id_number")
 
 
-def test_unverified_user_cannot_reach_kyc(client, fake_mailer):
+def test_unverified_user_can_still_open_kyc(client):
     client.post(
         "/register",
         data={
@@ -112,10 +112,10 @@ def test_unverified_user_cannot_reach_kyc(client, fake_mailer):
         },
     )
 
+    # Email verification no longer blocks the product.
     response = client.get("/kyc")
 
-    assert response.status_code == 302
-    assert "/verify-email" in response.headers["Location"]
+    assert response.status_code == 200
 
 
 def test_missing_selfie_is_rejected(client, make_user, fake_verification):

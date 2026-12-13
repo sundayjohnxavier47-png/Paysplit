@@ -35,6 +35,7 @@
       <div class="stat-sub">
         {% if account %}
           {{ account.bank_name or "Collection account" }} · ••••{{ (account.account_number or "")[-4:] }}
+          {% if account.provider_reference.startswith("demo_") %}<span class="badge badge-pending">DEMO</span>{% endif %}
         {% else %}
           No collection account yet
         {% endif %}
@@ -282,14 +283,46 @@
     {% endif %}
   </div>
 
+  {% if payments_mode == "demo" %}
+    <div class="card">
+      <div class="section-title">
+        <h2>Simulate salary pay-in</h2>
+        <span class="badge badge-pending">DEMO</span>
+      </div>
+      <p class="muted small">
+        Adds simulated money to your demo collection account. No real money moves
+        and no provider is contacted. After this, run the split to see the rules execute.
+      </p>
+      {% if can_disburse %}
+        <form method="post" action="{{ url_for('dashboard.demo_pay_in') }}" class="row" style="align-items:flex-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field" style="margin:0; min-width:220px">
+            <label for="demo_amount">Salary amount (₦)</label>
+            <input id="demo_amount" type="number" name="amount" step="0.01" min="0.01" required
+                   value="{{ user.expected_income | plain_naira if user.expected_income else '600000.00' }}">
+          </div>
+          <button type="submit" class="btn btn-primary">Receive DEMO salary</button>
+        </form>
+      {% else %}
+        <p class="muted small">Finish verification and open a demo collection account first.</p>
+        <a class="btn btn-primary" href="{{ url_for('kyc.index') }}">Start demo verification</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
   <div class="card">
     <div class="section-title">
       <h2>Run the split now</h2>
       <span class="badge badge-info">{{ cycle }}</span>
     </div>
     <p class="muted small">
-      A confirmed salary pay-in starts the split automatically. You can also run it
-      manually when there is money in the collection account.
+      {% if payments_mode == "demo" %}
+        This executes your rules against the simulated balance in your collection
+        account. Transfers are simulated and labelled DEMO.
+      {% else %}
+        A confirmed salary pay-in starts the split automatically. You can also run it
+        manually when there is money in the collection account.
+      {% endif %}
     </p>
     {% if can_disburse %}
       <form method="post" action="{{ url_for('dashboard.run_split_now') }}" class="row" style="align-items:flex-end">
@@ -299,6 +332,12 @@
           <input id="split_password" type="password" name="password" required
                  autocomplete="current-password" placeholder="Your password">
         </div>
+        {% if payments_mode == "demo" %}
+          <label class="check" style="margin-bottom:.4rem">
+            <input type="checkbox" name="simulate_failure">
+            Simulate a failed transfer (DEMO)
+          </label>
+        {% endif %}
         <button type="submit" class="btn btn-primary">Run now</button>
       </form>
       <p class="hint">It is safe to press twice: one run per month, one payment per rule.</p>

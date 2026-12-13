@@ -72,11 +72,20 @@ Dojah is used for Nigerian BVN/NIN lookup and its liveness/selfie widget. The ad
 
 ## Email
 
-Transactional email now goes through **Brevo** (formerly Sendinblue) over its HTTPS API. My first deployment attempted SMTP with `smtplib`; the Render log showed a socket `TimeoutError` on port 587, because Render blocks outbound SMTP (25/465/587). Rather than guess at a password problem, I switched to an HTTPS API on port 443.
+Email uses the assessment's **ZeptoMail** account. Locally it goes over SMTP on port 587 with STARTTLS and certificate validation, using `smtplib` with no extra SDK.
 
-Brevo was chosen for the free transactional tier, a single-request JSON API, per-message delivery logs, and no extra SDK — it is one `requests` call with an `api-key` header. The app sends verification links, password-reset links and every notification through one `send(to, subject, body)` interface. Transport selection is automatic: Brevo if `BREVO_API_KEY` is set, then ZeptoMail's HTTPS API, then SMTP for local development. The key is read only from the environment, and errors report the HTTP status and Brevo's short error code, never the key or message body.
+On Render I hit a real deployment problem: the first production attempt logged `TimeoutError` while connecting to `smtp.zeptomail.com:587`. Render's free tier blocks outbound SMTP ports (25/465/587), so no SMTP configuration could work there. The app now can use ZeptoMail's HTTPS API for the same account when a Send Mail Token is present; that runs on port 443, which Render allows. If the token is absent, it falls back to SMTP. Verification, reset and notification emails all share one `send(to, subject, body)` interface, so the transport never leaks into the auth code.
 
-Two notes on scope: the app verifies email with one-time links (not OTP codes), so those are the emails wired here — no authentication flow was redesigned. And a `scripts/email_check.py` helper sends one real test message through the same mailer, so delivery can be confirmed end to end.
+## Hybrid real + demo mode
+
+The assessment prioritizes a complete, demonstrable journey over a broken real integration. Each area therefore chooses at startup:
+
+- **Real** — HePaid test payments and/or Dojah sandbox KYC, when their credentials exist.
+- **Demo** — a built-in simulation provider, used when credentials are missing or when `DEMO_PAYMENTS=1` / `DEMO_KYC=1` is set.
+
+This is deliberately not a mock of a provider API: `services/providers/demo.py` implements the same small ports, never makes a network call, and prefixes everything `demo_`. A demo KYC record shows **DEMO verified**, a demo account shows **DEMO account**, simulated salary and transfers show **DEMO** in history, and every page carries a banner saying **DEMO MODE**. The split engine, ledger, duplicate guards and status handling are the same code in both modes, so the demo exercises the real money logic against simulated funds. No successful API response is ever faked, and real credentials always take priority unless demo is explicitly forced.
+
+The reason for the split: the deadline was one week and provider sandboxes can fail independently. A clearly labelled demo lets the product be judged end to end while keeping the real adapters intact for when credentials work.
 
 ## Scheduling
 

@@ -16,7 +16,12 @@
   <div class="card">
     <div class="section-title">
       <h2>{{ "Savings" if item.destination_type == "wallet" else "Transfer" }}</h2>
-      <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+      <span>
+        {% if payments_mode == "demo" and (item.destination_type == "wallet" or (item.provider_reference or "").startswith("demo_")) %}
+          <span class="badge badge-pending">DEMO</span>
+        {% endif %}
+        <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+      </span>
     </div>
     <div class="stat-value num" style="font-size:2rem">{{ item.amount | naira }}</div>
     <p class="muted small">{{ item.destination_name }}{% if item.destination_last4 %} · ••••{{ item.destination_last4 }}{% endif %}</p>

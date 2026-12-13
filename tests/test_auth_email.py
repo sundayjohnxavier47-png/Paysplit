@@ -16,19 +16,20 @@ def link_path(email_body):
     return urlparse(link).path
 
 
-def test_registration_sends_a_link_and_blocks_the_dashboard(client, fake_mailer):
+def test_registration_works_without_waiting_for_email(client, fake_mailer):
     response = register(client)
 
     assert response.status_code == 302
-    assert "/verify-email" in response.headers["Location"]
+    assert "/dashboard" in response.headers["Location"]
     assert len(fake_mailer.sent) == 1
 
     user = User.query.filter_by(email="new@example.com").one()
     assert user.email_verified_at is None
 
-    blocked = client.get("/dashboard")
-    assert blocked.status_code == 302
-    assert "/verify-email" in blocked.headers["Location"]
+    # Verification is a reminder, not a gate.
+    dashboard = client.get("/dashboard")
+    assert dashboard.status_code == 200
+    assert b"not verified" in dashboard.data
 
 
 def test_the_verification_link_unlocks_the_dashboard(client, fake_mailer):

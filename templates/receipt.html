@@ -16,7 +16,12 @@
   <div class="card receipt" style="max-width:760px">
     <div class="section-title">
       <h2><span class="brand-mark" style="display:inline-grid;vertical-align:-8px;margin-right:.4rem">₦</span> PaySplit</h2>
-      <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+      <span>
+        {% if payments_mode == "demo" and (item.destination_type == "wallet" or (item.provider_reference or "").startswith("demo_")) %}
+          <span class="badge badge-pending">DEMO</span>
+        {% endif %}
+        <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
+      </span>
     </div>
     <p class="muted small">Salary splitting and payments</p>
 

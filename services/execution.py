@@ -212,7 +212,9 @@ def _settle(user, run, provider, item):
     attempt = item.attempts
     item.status = "pending"
     item.failure_reason = None
-    item.provider_reference = "paysplit_{}_{}".format(item.id, attempt)
+    # A demo provider marks its references, so the UI can label them DEMO.
+    prefix = "demo_paysplit" if getattr(provider, "is_demo", False) else "paysplit"
+    item.provider_reference = "{}_{}_{}".format(prefix, item.id, attempt)
     item.idempotency_key = "disb_{}_{}".format(item.id, attempt)
     db.session.commit()
 

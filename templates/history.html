@@ -64,6 +64,9 @@
             </div>
             <div class="right">
               <div class="amount num">{{ pay_in.amount | naira }}</div>
+              {% if pay_in.provider_reference and pay_in.provider_reference.startswith("demo_") %}
+                <span class="badge badge-pending">DEMO</span>
+              {% endif %}
               {% if pay_in.split_run_id %}
                 <span class="badge badge-success">Split run #{{ pay_in.split_run_id }}</span>
               {% else %}
@@ -118,6 +121,9 @@
             </div>
             <div class="right">
               <div class="amount num">-{{ shown | naira }}</div>
+              {% if payments_mode == "demo" and (item.destination_type == "wallet" or (item.provider_reference or "").startswith("demo_")) %}
+                <span class="badge badge-pending">DEMO</span>
+              {% endif %}
               <span class="badge badge-{{ item.status }}">{{ item.status }}</span>
             </div>
             <div class="actions">

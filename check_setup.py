@@ -92,16 +92,14 @@ for name in REQUIRED:
     value = os.environ.get(name, "")
     report(bool(value), name, "add {} to .env (or the host's environment)".format(name))
 
-# Either transport works: Brevo, ZeptoMail's HTTPS API, or SMTP.
+# Either transport works: ZeptoMail's HTTPS API, or SMTP.
 email_configured = bool(
-    os.environ.get("BREVO_API_KEY")
-    or os.environ.get("ZEPTOMAIL_API_TOKEN")
-    or os.environ.get("SMTP_PASSWORD")
+    os.environ.get("ZEPTOMAIL_API_TOKEN") or os.environ.get("SMTP_PASSWORD")
 )
 report(
     email_configured,
-    "email credential (BREVO_API_KEY / ZEPTOMAIL_API_TOKEN / SMTP_PASSWORD)",
-    "add BREVO_API_KEY (preferred) or another email credential to .env",
+    "email credential (ZEPTOMAIL_API_TOKEN / SMTP_PASSWORD)",
+    "add ZEPTOMAIL_API_TOKEN or SMTP_PASSWORD to .env",
 )
 
 print("\n5. Git safety")

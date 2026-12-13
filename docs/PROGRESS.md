@@ -322,3 +322,30 @@ password-reset emails already share the single `mailer` extension, so they now
 use Brevo automatically (the app uses one-time links, not OTP codes).
 
 Tests: 166 passing.
+
+## Phase 11 — hybrid real/demo mode, non-blocking email (done)
+
+Built:
+
+- Email verification no longer gates login or the dashboard. Unverified users
+  see a reminder bar and can keep using the product; the verification link still
+  works.
+- `DEMO_PAYMENTS` / `DEMO_KYC` choose per area between the real sandbox and a
+  clearly labelled demo. `auto` uses the real provider only when credentials
+  exist.
+- `services/providers/demo.py`: `DemoPaymentProvider` and
+  `DemoVerificationProvider` implement the existing ports, never call a
+  provider, and prefix everything `demo_`.
+- Demo salary pay-in route, a "simulate a failed transfer" option, and demo
+  collection accounts. Split execution, ledger, duplicate guards and statuses
+  are the same code as the real path.
+- Every page shows a DEMO MODE or REAL SANDBOX MODE banner. Demo KYC, accounts,
+  salary and transfers are visibly labelled DEMO.
+- `seed_demo.py` now creates a complete demo account (KYC, account, simulated
+  salary, wallets, rules).
+- Brevo was removed after the assessment brief confirmed ZeptoMail; SMTP is the
+  configured transport, with ZeptoMail's HTTPS API as the Render workaround.
+- README and TOOL_CHOICES now separate real integrations from simulation.
+
+Tests: 167 passing, including the full demo journey, duplicate guard and a
+simulated failed transfer.

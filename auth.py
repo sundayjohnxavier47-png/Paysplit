@@ -36,21 +36,17 @@ def _start_session(user):
     session.permanent = True
     session["user_id"] = user.id
 
-# Pages an unverified user is still allowed to open.
-ALLOWED_UNVERIFIED = {
-    "auth.verify_email_notice",
-    "auth.resend_verification",
-    "auth.verify_email",
-    "auth.logout",
-}
-
 
 def current_user():
     return db.session.get(User, session["user_id"])
 
 
 def login_required(view):
-    """Only let a logged-in, email-verified user open this page."""
+    """Only let a logged-in user open this page.
+
+    Email verification is a notification, not a gate: an unverified user can
+    still use the product, and the header shows a reminder to verify.
+    """
 
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -58,14 +54,6 @@ def login_required(view):
             session.clear()
             flash("Please log in first.")
             return redirect(url_for("auth.login"))
-
-        user = current_user()
-        if (
-            user.email_verified_at is None
-            and request.endpoint not in ALLOWED_UNVERIFIED
-        ):
-            flash("Please verify your email address first.")
-            return redirect(url_for("auth.verify_email_notice"))
         return view(*args, **kwargs)
 
     return wrapped
@@ -147,13 +135,13 @@ def register():
             sent = _send_verification(user)
             _start_session(user)
             if sent:
-                flash("Account created. Check your email for the verification link.")
+                flash("Account created. A verification link is on its way to your inbox.")
             else:
                 flash(
-                    "Account created, but the verification email could not be sent. "
-                    "Ask the administrator to configure SMTP, then resend it."
+                    "Account created. Email delivery is not configured, so no "
+                    "verification link was sent; you can still use the app."
                 )
-            return redirect(url_for("auth.verify_email_notice"))
+            return redirect(url_for("dashboard.index"))
     return render_template("register.html")
 
 
@@ -179,9 +167,6 @@ def login():
                 link="/notifications",
                 email=True,
             )
-            if user.email_verified_at is None:
-                flash("Please verify your email address first.")
-                return redirect(url_for("auth.verify_email_notice"))
             return redirect(url_for("dashboard.index"))
         # Same message for both failures so attackers cannot learn which emails exist.
         flash("Wrong email or password.")

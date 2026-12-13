@@ -7,20 +7,48 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 166 automated tests pass
-- **Money:** test/sandbox only. No real money moves.
+- **Status:** all 167 automated tests pass
+- **Money:** sandbox or clearly labelled demo only. No real money moves.
+
+## Run modes (real sandbox vs demo)
+
+Every page carries a banner saying which mode is active:
+
+- **REAL SANDBOX MODE** — HePaid test payments and/or Dojah sandbox KYC.
+- **DEMO MODE** — a clearly labelled simulation: salary, transfers and/or KYC
+  are simulated, recorded as `DEMO`, and **not** claimed to be provider results.
+
+Mode is chosen per area at startup:
+
+| Variable | Values | Meaning |
+|---|---|---|
+| `DEMO_PAYMENTS` | `auto` (default) | Demo only when `HEPAID_SECRET_KEY` is missing |
+| | `1` | Always use demo payments |
+| | `0` | Always use HePaid |
+| `DEMO_KYC` | `auto` (default) | Demo only when Dojah keys are missing |
+| | `1` | Always use demo KYC |
+| | `0` | Always use Dojah |
+
+A demo KYC record is stored with a `demo_` provider reference and shown as
+**DEMO verified**; demo collection accounts, salary pay-ins and transfers are
+labelled **DEMO** in the UI and history. Demo money is written to the same
+double-entry ledger, so balances and duplicate guards behave exactly like the
+real path.
 
 ## What is real, and what is sandbox
 
 | Area | Provider | What is real |
 |---|---|---|
 | Payments | HePaid test mode | Virtual collection accounts, bank name enquiry, transfers, signed webhooks, idempotency |
+| Payments (fallback) | Built-in demo provider | Simulated salary, transfers and balances, labelled DEMO |
 | KYC | Dojah sandbox | BVN/NIN lookup plus liveness/selfie match |
-| Email | ZeptoMail SMTP | Verification, reset, notification email |
+| KYC (fallback) | Built-in demo provider | Simulated decision, labelled DEMO verified |
+| Email | ZeptoMail SMTP / HTTPS API | Verification, reset, notification email |
 | Database | PostgreSQL on Render | Real persistence, reset with `reset_db.py` |
 
-There is **no simulation mode** and no mock provider in the application. Fake
-providers exist only inside `tests/`.
+Fake providers used by the automated tests exist only inside `tests/`. The
+application's demo provider lives in `services/providers/demo.py`, is selected
+only when configured, and never contacts a provider.
 
 ## Architecture
 
@@ -127,10 +155,8 @@ SMTP_PASSWORD
 SMTP_FROM
 ZEPTOMAIL_API_TOKEN
 ZEPTOMAIL_API_URL
-BREVO_API_KEY
-BREVO_SENDER_EMAIL
-BREVO_SENDER_NAME
-BREVO_API_URL
+DEMO_PAYMENTS
+DEMO_KYC
 CRON_TOKEN
 PRODUCTION
 SCHEDULER_ENABLED
@@ -164,44 +190,30 @@ Names only; no values belong in this README.
 4. Use the app's KYC page with a clear selfie. The adapter calls Dojah liveness
    and the BVN/NIN selfie-match endpoint.
 
-### Email
+### Email (ZeptoMail)
 
-Production uses **Brevo** (formerly Sendinblue) over its HTTPS API, because
-Render blocks outbound SMTP ports (25/465/587). ZeptoMail's HTTPS API and plain
-SMTP remain available as fallbacks; the app picks the first transport whose
-credentials are set, in this order: Brevo, ZeptoMail, SMTP.
+The assessment supplies ZeptoMail SMTP credentials. The app uses that SMTP
+account by default:
 
-**Brevo setup**
-
-1. Create a free Brevo account.
-2. Add a sender: **Senders, Domains & IPs → Senders** → add the address you will
-   send from (e.g. `no-reply@talentnation.ai`) and confirm it. If you own the
-   domain, verifying the domain is better than verifying one address.
-3. Create an API key: **SMTP & API → API Keys → Create a new API key**. It
-   starts with `xkeysib-`. Give it transactional-email access only.
-4. Set on the host:
-   - `BREVO_API_KEY` — the key from step 3
-   - `BREVO_SENDER_EMAIL` — the confirmed sender from step 2
-   - `BREVO_SENDER_NAME` — optional, defaults to `PaySplit`
+1. Set `SMTP_HOST=smtp.zeptomail.com`, `SMTP_PORT=587`,
+   `SMTP_USERNAME=emailapikey`, `SMTP_PASSWORD` and `SMTP_FROM` (a verified
+   sender on the `talentnation.ai` domain).
+2. Port 587 uses STARTTLS with certificate validation before the password is
+   sent; port 465 uses implicit TLS.
+3. `ZEPTOMAIL_API_TOKEN` is optional. When set, the app uses ZeptoMail's HTTPS
+   API instead of SMTP — same provider, different transport. This matters on
+   Render, whose free tier blocks outbound SMTP ports (see Known limitations).
+4. During development, send only to your own test addresses.
 
 **Testing email**
 
 ```bash
-# locally, with the Brevo values in .env
 python scripts/email_check.py you@example.com
 ```
 
-The script uses the same mailer the web app uses and never prints the key. On
-the live site, use **Resend verification email** or **Forgot password** and
-check the Brevo **Transactional → Logs** page for the delivery status.
-
-**ZeptoMail / SMTP (fallback)**
-
-1. In ZeptoMail, copy the **Send Mail Token** and set `ZEPTOMAIL_API_TOKEN`
-   plus `SMTP_FROM` (a sender on the verified domain).
-2. For local SMTP instead, set `SMTP_HOST=smtp.zeptomail.com`,
-   `SMTP_PORT=587`, `SMTP_USERNAME=emailapikey` and `SMTP_PASSWORD`.
-3. During development, send only to your own test addresses.
+The script uses the same mailer the web app uses and never prints the
+credential. On the live site, use **Resend verification email** or **Forgot
+password**.
 
 ## Tests
 
@@ -209,10 +221,10 @@ check the Brevo **Transactional → Logs** page for the delivery status.
 python -m pytest -q
 ```
 
-166 tests cover allocation, ledger balance and immutability, idempotency,
+167 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
-export and reconciliation.
+export, reconciliation and the labelled demo journey.
 
 ## Deploy to Render
 
@@ -265,9 +277,34 @@ These are deliberate cuts for the deadline:
 - A `transfer.reversed` event is recorded and undone in the ledger, but the
   same cycle is not paid again automatically; a reversal is resolved by the
   user or the next cycle, so a returned payment can never be paid twice.
+- Render's free tier blocks outbound SMTP ports (25/465/587). The deployed app
+  therefore uses ZeptoMail's HTTPS API when `ZEPTOMAIL_API_TOKEN` is set; plain
+  SMTP works locally. This is the only reason the API transport exists.
+- In demo mode, salary, transfers and KYC are simulated and labelled. They are
+  not provider results and must not be presented as such.
 - The sandbox pay-in must be triggered from the HePaid console or a real
-  sandbox bank transfer; HePaid does not document a public "simulate credit"
-  endpoint.
+  sandbox bank transfer when payments are in real mode; HePaid does not document
+  a public "simulate credit" endpoint. Demo mode has its own pay-in button.
+- Email verification is a reminder, not a login gate; unverified users can use
+  the product, and the header shows a prompt to verify.
+
+## Demo walkthrough
+
+1. Register, then log in (email verification does not block).
+2. **Identity verification** → BVN `22222222222` + any clear image. In demo mode
+   the result is labelled **DEMO verified**.
+3. **Collection account** → confirm. In demo mode this is a **DEMO account**.
+4. **Simulate salary pay-in** on the dashboard (demo mode).
+5. Create a savings wallet and a bank beneficiary, then split rules (fixed and
+   percentage).
+6. **Run now** (enter your password) — or tick *Simulate a failed transfer* to
+   show a failed status and the money returning to the collection account.
+7. Open **History** → transaction detail → receipt. Every row is labelled DEMO
+   where it applies and every movement is in the double-entry ledger.
+
+`python seed_demo.py` creates a ready account (`demo@paysplit.test` /
+`demo12345`) with demo KYC, a demo collection account, ₦600,000 simulated
+salary, wallets and rules.
 
 ## Demo
 

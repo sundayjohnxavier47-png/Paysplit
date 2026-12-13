@@ -1,10 +1,12 @@
 import csv
 import io
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from flask import (
     Blueprint,
     Response,
+    abort,
     current_app,
     flash,
     jsonify,
@@ -21,6 +23,7 @@ from models import Disbursement, LedgerTransaction, Notification, PayIn, db, utc
 from services import audit, ledger
 from services.execution import SplitNotAllowed, can_disburse, execute_split
 from services.money import naira, parse_decimal
+from services.notifications import notify
 from services.splitting import allocated_total, current_cycle, rule_amount
 
 bp = Blueprint("dashboard", __name__)
@@ -134,6 +137,13 @@ def run_split_now():
         return redirect(url_for("dashboard.index"))
 
     provider = current_app.extensions["payment_provider"]
+    # Demo-only: let the user ask for one simulated provider refusal, so the
+    # failed-transfer state can be demonstrated.
+    if (
+        current_app.config["PAYMENTS_MODE"] == "demo"
+        and request.form.get("simulate_failure")
+    ):
+        getattr(provider, "fail_next_transfer", lambda: None)()
     try:
         summary = execute_split(user, provider, trigger="manual")
     except SplitNotAllowed as exc:
@@ -160,6 +170,55 @@ def run_split_now():
             if summary.partial:
                 message += " {} rule(s) were partly paid.".format(summary.partial)
             flash(message)
+    return redirect(url_for("dashboard.index"))
+
+
+@bp.route("/demo/pay-in", methods=["POST"])
+@login_required
+def demo_pay_in():
+    """Credit the collection account with simulated salary. Demo mode only."""
+    if current_app.config["PAYMENTS_MODE"] != "demo":
+        abort(404)
+
+    user = current_user()
+    if not can_disburse(user):
+        flash("Complete verification and open a demo collection account first.")
+        return redirect(url_for("dashboard.index"))
+
+    amount = parse_decimal(request.form.get("amount", ""))
+    if amount is None or amount <= 0 or amount * 100 != int(amount * 100):
+        flash("Enter a salary amount greater than zero (at most 2 decimal places).")
+        return redirect(url_for("dashboard.index"))
+
+    kobo = int(amount * 100)
+    reference = "demo_payin_" + uuid.uuid4().hex[:16]
+    pay_in = PayIn(
+        user_id=user.id,
+        provider_reference=reference,
+        amount=kobo,
+        sender_name="DEMO EMPLOYER",
+        paid_at=utcnow(),
+    )
+    db.session.add(pay_in)
+    db.session.commit()
+
+    ledger.record_pay_in(user.id, reference, kobo, "DEMO salary pay-in")
+    db.session.commit()
+
+    audit.log(user, "demo_pay_in", "pay_in", pay_in.id)
+    notify(
+        user,
+        "demo_pay_in",
+        "DEMO salary received",
+        "A simulated salary of {} was added to your collection account. "
+        "No real money moved.".format(naira(kobo)),
+        link="/dashboard",
+        dedupe_key="demo_payin:" + reference,
+    )
+    flash(
+        "DEMO salary of {} added to your collection account. "
+        "No real money moved.".format(naira(kobo))
+    )
     return redirect(url_for("dashboard.index"))
 
 

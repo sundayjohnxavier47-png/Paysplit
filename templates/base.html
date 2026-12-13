@@ -64,6 +64,21 @@
     {% endif %}
   {% endwith %}
 
+  <div class="mode-banner {{ 'demo' if demo_mode else 'real' }}" role="status">
+    {% if demo_mode %}
+      DEMO MODE — simulated salary and/or demo KYC. No real money moves.
+    {% else %}
+      REAL SANDBOX MODE — HePaid test payments and Dojah sandbox KYC. No real money moves.
+    {% endif %}
+  </div>
+
+  {% if signed_in and current_email_verified is defined and not current_email_verified %}
+    <div class="verify-banner">
+      Your email is not verified yet.
+      <a href="{{ url_for('auth.verify_email_notice') }}">Verify it</a>.
+    </div>
+  {% endif %}
+
   {% block hero %}{% endblock %}
 
   <main class="container page" id="main">

@@ -1,18 +1,24 @@
-"""Email delivery.
+"""Email delivery over ZeptoMail SMTP.
 
-Two transports:
+Configuration comes only from environment variables:
 
-* `SmtpMailer` — plain SMTP. Useful locally, but many hosts (including
-  Render) block outbound SMTP ports, so it cannot be relied on in production.
-* `ZeptoMailApiMailer` — ZeptoMail's HTTPS API. This works anywhere an HTTPS
-  request works, and it is what the deployed app uses.
-* `BrevoMailer` — Brevo's (formerly Sendinblue) transactional HTTPS API.
+    SMTP_HOST      smtp.zeptomail.com
+    SMTP_PORT      587 (STARTTLS) or 465 (implicit TLS)
+    SMTP_USERNAME  emailapikey
+    SMTP_PASSWORD  the SMTP token from ZeptoMail
+    SMTP_FROM      a verified sender on the talentnation.ai domain
 
-All expose the same `send(to, subject, body)` method, so the rest of the app
-does not know or care which one it was given.
+Port 587 upgrades the connection with STARTTLS before authenticating, so the
+password and message never travel in clear text. Port 465 connects with TLS
+from the first byte.
+
+A second transport, `ZeptoMailApiMailer`, uses the same ZeptoMail account over
+HTTPS. It exists because some hosts block outbound SMTP ports; the app only
+uses it when `ZEPTOMAIL_API_TOKEN` is set.
 """
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 import requests
@@ -47,14 +53,22 @@ class SmtpMailer:
         message["Subject"] = subject
         message.set_content(body)
 
+        # validate the server certificate; never fall back to unverified TLS
+        context = ssl.create_default_context()
+
         if self.port == 465:
-            server = smtplib.SMTP_SSL(self.host, self.port, timeout=self.timeout)
+            server = smtplib.SMTP_SSL(
+                self.host, self.port, timeout=self.timeout, context=context
+            )
         else:
             server = smtplib.SMTP(self.host, self.port, timeout=self.timeout)
 
         try:
+            server.ehlo()
             if self.port != 465:
-                server.starttls()
+                # Port 587: upgrade to TLS before sending credentials.
+                server.starttls(context=context)
+                server.ehlo()
             if self.username:
                 # ZeptoMail uses the literal username "emailapikey" and the
                 # SMTP token as the password.
@@ -118,76 +132,3 @@ class ZeptoMailApiMailer:
             raise MailDeliveryError(
                 "The email API refused the message (HTTP {}).".format(response.status_code)
             )
-
-
-class BrevoMailer:
-    """Send transactional email through Brevo's HTTPS API.
-
-    The API key is sent in the `api-key` header. It is never logged: errors
-    carry only the HTTP status and Brevo's short error code.
-    """
-
-    def __init__(
-        self,
-        api_key,
-        sender,
-        sender_name="PaySplit",
-        url="https://api.brevo.com/v3/smtp/email",
-        timeout=20,
-        session=None,
-    ):
-        self.api_key = api_key
-        self.sender = sender
-        self.sender_name = sender_name
-        self.url = url
-        self.timeout = timeout
-        self.session = session or requests.Session()
-
-    def send(self, to, subject, body):
-        if not (self.api_key and self.sender):
-            raise MailNotConfigured(
-                "BREVO_API_KEY and BREVO_SENDER_EMAIL must be set to send email."
-            )
-
-        payload = {
-            "sender": {"name": self.sender_name, "email": self.sender},
-            "to": [{"email": to}],
-            "subject": subject,
-            "textContent": body,
-        }
-        headers = {
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            # Brevo uses its own "api-key" header, not Bearer.
-            "api-key": self.api_key,
-        }
-
-        try:
-            response = self.session.post(
-                self.url, json=payload, headers=headers, timeout=self.timeout
-            )
-        except requests.RequestException as exc:
-            # Name the exception class only; never include the request headers.
-            raise MailDeliveryError(
-                "Could not reach Brevo ({}).".format(exc.__class__.__name__)
-            )
-
-        if not response.ok:
-            raise MailDeliveryError(
-                "Brevo refused the message (HTTP {}{}).".format(
-                    response.status_code, self._error_code(response)
-                )
-            )
-
-    @staticmethod
-    def _error_code(response):
-        """Return Brevo's short error code, e.g. ", code unauthorized"."""
-        try:
-            payload = response.json()
-        except ValueError:
-            return ""
-        code = payload.get("code") if isinstance(payload, dict) else None
-        # Only a short identifier is included; the body may echo request data.
-        if code and isinstance(code, str) and len(code) <= 60:
-            return ", code " + code
-        return ""

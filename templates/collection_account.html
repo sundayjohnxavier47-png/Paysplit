@@ -14,8 +14,19 @@
     <div class="card">
       <div class="section-title">
         <h2>Account details</h2>
-        <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+        <span>
+          {% if account.provider_reference.startswith("demo_") %}
+            <span class="badge badge-pending">DEMO account</span>
+          {% endif %}
+          <span class="badge badge-{{ account.status }}">{{ account.status }}</span>
+        </span>
       </div>
+      {% if account.provider_reference.startswith("demo_") %}
+        <div class="flash" role="status" style="margin-bottom:1rem">
+          <strong>DEMO collection account.</strong> This is a simulated account.
+          No real bank account was opened and no real money can be received.
+        </div>
+      {% endif %}
       {% if account.status == "active" %}
         <div class="stat-card" style="box-shadow:none;background:var(--surface-2);border:none;margin-bottom:1rem">
           <div class="stat-top"><span>Account number</span>{{ icon("bank", 16) }}</div>
@@ -42,8 +53,13 @@
     <div class="card form-card">
       <h2>{{ "Retry account creation" if account else "Create your collection account" }}</h2>
       <p class="muted small">
-        HePaid needs the same BVN or NIN you verified with. It is sent straight to
-        HePaid and is not stored by PaySplit.
+        {% if payments_mode == "demo" %}
+          Demo mode creates a simulated collection account for the walkthrough.
+          No provider is contacted and no real bank account is opened.
+        {% else %}
+          HePaid needs the same BVN or NIN you verified with. It is sent straight to
+          HePaid and is not stored by PaySplit.
+        {% endif %}
       </p>
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -24,10 +24,11 @@ import kyc
 import setup as setup_routes
 import webhooks
 from config import Config
-from models import db
-from services.mailer import BrevoMailer, SmtpMailer, ZeptoMailApiMailer
+from models import User, db
+from services.mailer import SmtpMailer, ZeptoMailApiMailer
 from services.money import naira, plain_naira
 from services.notifications import unread_count
+from services.providers.demo import DemoPaymentProvider, DemoVerificationProvider
 from services.providers.dojah import DojahVerificationProvider
 from services.providers.hepaid import HePaidPaymentProvider
 from services.rate_limit import RateLimiter
@@ -36,6 +37,19 @@ from services.scheduler import run_due_splits, start_scheduler
 
 # Adds a secret token to every form and rejects a POST that does not carry it.
 csrf = CSRFProtect()
+
+
+def _use_demo(setting, *, has_credentials):
+    """Decide between a real provider and the labelled demo mode.
+
+    setting is "1" (force demo), "0" (force real) or "auto" (real only when
+    credentials exist).
+    """
+    if setting in ("1", "true", "yes", "on"):
+        return True
+    if setting in ("0", "false", "no", "off"):
+        return False
+    return not has_credentials
 
 
 def create_app():
@@ -51,30 +65,40 @@ def create_app():
     db.init_app(app)
     csrf.init_app(app)
 
-    # Composition root: this is the only place that chooses a real provider.
-    # Business logic receives it as an object, so it never imports HePaid itself.
-    app.extensions["payment_provider"] = HePaidPaymentProvider(
-        secret_key=app.config["HEPAID_SECRET_KEY"],
-        base_url=app.config["HEPAID_BASE_URL"],
-        webhook_secret=app.config["HEPAID_WEBHOOK_SECRET"],
+    # Composition root: this is the only place that chooses a provider.
+    # Business logic receives it as an object, so it never imports a provider.
+    payments_demo = _use_demo(
+        app.config["DEMO_PAYMENTS"], has_credentials=bool(app.config["HEPAID_SECRET_KEY"])
     )
-    app.extensions["verification_provider"] = DojahVerificationProvider(
-        app_id=app.config["DOJAH_APP_ID"],
-        secret_key=app.config["DOJAH_SECRET_KEY"],
-        base_url=app.config["DOJAH_BASE_URL"],
+    kyc_demo = _use_demo(
+        app.config["DEMO_KYC"],
+        has_credentials=bool(
+            app.config["DOJAH_APP_ID"] and app.config["DOJAH_SECRET_KEY"]
+        ),
     )
-    # Email transport, in priority order:
-    #   1. Brevo HTTPS API (preferred; works on Render)
-    #   2. ZeptoMail HTTPS API
-    #   3. SMTP (local development only; Render blocks SMTP ports)
-    if app.config["BREVO_API_KEY"]:
-        app.extensions["mailer"] = BrevoMailer(
-            api_key=app.config["BREVO_API_KEY"],
-            sender=app.config["BREVO_SENDER_EMAIL"],
-            sender_name=app.config["BREVO_SENDER_NAME"],
-            url=app.config["BREVO_API_URL"],
+    app.config["PAYMENTS_MODE"] = "demo" if payments_demo else "real"
+    app.config["KYC_MODE"] = "demo" if kyc_demo else "real"
+
+    if payments_demo:
+        app.extensions["payment_provider"] = DemoPaymentProvider()
+    else:
+        app.extensions["payment_provider"] = HePaidPaymentProvider(
+            secret_key=app.config["HEPAID_SECRET_KEY"],
+            base_url=app.config["HEPAID_BASE_URL"],
+            webhook_secret=app.config["HEPAID_WEBHOOK_SECRET"],
         )
-    elif app.config["ZEPTOMAIL_API_TOKEN"]:
+
+    if kyc_demo:
+        app.extensions["verification_provider"] = DemoVerificationProvider()
+    else:
+        app.extensions["verification_provider"] = DojahVerificationProvider(
+            app_id=app.config["DOJAH_APP_ID"],
+            secret_key=app.config["DOJAH_SECRET_KEY"],
+            base_url=app.config["DOJAH_BASE_URL"],
+        )
+    # Email transport: ZeptoMail SMTP by default. The HTTPS API is used only
+    # when ZEPTOMAIL_API_TOKEN is set, for hosts that block SMTP ports.
+    if app.config["ZEPTOMAIL_API_TOKEN"]:
         app.extensions["mailer"] = ZeptoMailApiMailer(
             token=app.config["ZEPTOMAIL_API_TOKEN"],
             sender=app.config["SMTP_FROM"],
@@ -109,6 +133,22 @@ def create_app():
         if "user_id" in session:
             return {"unread_notifications": unread_count(session["user_id"])}
         return {"unread_notifications": 0}
+
+    @app.context_processor
+    def inject_run_modes():
+        # Every template can show whether money and KYC are real or simulated.
+        data = {
+            "payments_mode": app.config["PAYMENTS_MODE"],
+            "kyc_mode": app.config["KYC_MODE"],
+            "demo_mode": app.config["PAYMENTS_MODE"] == "demo"
+            or app.config["KYC_MODE"] == "demo",
+        }
+        if "user_id" in session:
+            user = db.session.get(User, session["user_id"])
+            data["current_email_verified"] = bool(
+                user and user.email_verified_at is not None
+            )
+        return data
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(dashboard.bp)

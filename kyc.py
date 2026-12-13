@@ -88,6 +88,7 @@ def index():
                 status = result.status if result.status in (
                     "approved", "rejected", "in_review", "pending"
                 ) else "pending"
+                is_demo = (result.reference or "").startswith("demo_")
                 record = _save_kyc(
                     user,
                     id_type,
@@ -98,24 +99,39 @@ def index():
                 )
                 audit.log(user, "kyc_" + status, "kyc_record", record.id)
                 if status == "approved":
-                    notify(
-                        user,
-                        "kyc_approved",
-                        "Identity approved",
-                        "Your KYC is approved. Create your collection account next.",
-                        link="/collection-account",
-                        email=True,
-                        dedupe_key="kyc:{}:approved".format(record.id),
-                    )
-                    flash("Identity approved. You can now create your collection account.")
+                    if is_demo:
+                        notify(
+                            user,
+                            "kyc_approved",
+                            "DEMO identity check approved",
+                            "This is a simulated verification for demo mode. "
+                            "It is not a real provider result.",
+                            link="/collection-account",
+                            dedupe_key="kyc:{}:approved".format(record.id),
+                        )
+                        flash(
+                            "DEMO verification approved. This is a simulated check, "
+                            "not a real Dojah verification."
+                        )
+                    else:
+                        notify(
+                            user,
+                            "kyc_approved",
+                            "Identity approved",
+                            "Your KYC is approved. Create your collection account next.",
+                            link="/collection-account",
+                            email=True,
+                            dedupe_key="kyc:{}:approved".format(record.id),
+                        )
+                        flash("Identity approved. You can now create your collection account.")
                 elif status == "rejected":
                     notify(
                         user,
                         "kyc_rejected",
-                        "Identity verification rejected",
+                        "DEMO identity check rejected" if is_demo else "Identity verification rejected",
                         result.message or "Your identity verification was rejected.",
                         link="/kyc",
-                        email=True,
+                        email=not is_demo,
                         dedupe_key="kyc:{}:rejected".format(record.id),
                     )
                     flash(result.message or "Identity verification was rejected.")
@@ -184,6 +200,7 @@ def collection_account():
                     account.account_number = first.account_number
 
                 db.session.commit()
+                is_demo = (result.provider_reference or "").startswith("demo_")
                 audit.log(
                     user, "collection_account_" + result.status,
                     "collection_account", account.id,
@@ -192,13 +209,21 @@ def collection_account():
                     notify(
                         user,
                         "collection_account_ready",
-                        "Collection account ready",
-                        "Your HePaid collection account is active. Salary can be paid into it.",
+                        "DEMO collection account ready" if is_demo else "Collection account ready",
+                        "Your {} collection account is active. Salary can be paid into it.".format(
+                            "simulated" if is_demo else "HePaid"
+                        ),
                         link="/collection-account",
-                        email=True,
+                        email=not is_demo,
                         dedupe_key="collection:{}:active".format(account.id),
                     )
-                    flash("Collection account created. Salary can now be paid into it.")
+                    if is_demo:
+                        flash(
+                            "DEMO collection account created. It is simulated; "
+                            "no real bank account was opened."
+                        )
+                    else:
+                        flash("Collection account created. Salary can now be paid into it.")
                 elif result.status == "failed":
                     flash("HePaid could not create the account. You can try again.")
                 else:

@@ -100,6 +100,20 @@ ul { margin: 0; padding: 0; }
 .strong { font-weight: 650; }
 .num { font-variant-numeric: tabular-nums; }
 
+/* ---------------- run-mode banners ---------------- */
+
+.mode-banner {
+  text-align: center; font-size: .8rem; font-weight: 650;
+  padding: .5rem 1rem; border-bottom: 1px solid transparent;
+}
+.mode-banner.demo { background: var(--warn-soft); color: var(--warn); border-bottom-color: var(--warn-soft); }
+.mode-banner.real { background: var(--success-soft); color: var(--success); border-bottom-color: var(--success-soft); }
+.verify-banner {
+  text-align: center; font-size: .78rem;
+  padding: .4rem 1rem; background: var(--primary-soft); color: var(--primary);
+}
+.verify-banner a { color: inherit; text-decoration: underline; }
+
 /* ---------------- top bar ---------------- */
 
 .topbar {

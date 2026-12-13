@@ -10,8 +10,15 @@
     <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
   </div>
 
-  <div class="card form-card">
-    <div class="stepper" aria-label="Verification steps">
+    <div class="card form-card">
+      {% if kyc_mode == "demo" %}
+        <div class="flash" role="status" style="margin-bottom:1rem">
+          <strong>DEMO KYC MODE.</strong> Submitting this form runs a simulated
+          identity check. It is not a real Dojah verification and grants a
+          clearly labelled demo-verified status.
+        </div>
+      {% endif %}
+      <div class="stepper" aria-label="Verification steps">
       <div class="step {{ 'done' if kyc and kyc.status == 'approved' else 'current' }}">
         <span class="dot">1</span><span class="small">Profile basics</span>
       </div>
@@ -33,7 +40,16 @@
           <div class="sub">{{ kyc.id_type | upper }} ending {{ kyc.id_last4 }}{% if kyc.rejection_reason %} · {{ kyc.rejection_reason }}{% endif %}</div>
         </div>
         <span class="badge badge-{{ kyc.status }}">{{ kyc.status | replace("_", " ") }}</span>
+        {% if kyc.provider_reference and kyc.provider_reference.startswith("demo_") %}
+          <span class="badge badge-pending">DEMO verified</span>
+        {% endif %}
       </div>
+      {% if kyc.provider_reference and kyc.provider_reference.startswith("demo_") %}
+        <p class="muted small">
+          This is a simulated, demo-only verification. It is not a real Dojah check
+          and must not be presented as one.
+        </p>
+      {% endif %}
       {% if kyc.status == "approved" %}
         <p class="muted small">Your identity is approved. The next step is a dedicated collection account.</p>
         <a class="btn btn-primary btn-block" href="{{ url_for('kyc.collection_account') }}">Continue to collection account</a>
