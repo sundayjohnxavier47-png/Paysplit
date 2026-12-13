@@ -300,3 +300,25 @@ fine and the network was not. Switching to the provider's HTTPS API fixed email
 without changing any caller.
 
 Tests: 161 passing.
+
+## Phase 10 — Brevo transactional email (done)
+
+Built:
+
+- `services/mailer.py`: added `BrevoMailer`, a small HTTPS adapter for
+  `POST https://api.brevo.com/v3/smtp/email` using the `api-key` header.
+  Errors carry the HTTP status and Brevo's short error code only; the key and
+  response body are never logged.
+- `app.py`: transport priority is now Brevo → ZeptoMail HTTPS → SMTP. Nothing
+  else in the app knows which one is active.
+- `scripts/email_check.py`: sends one real test email through the same mailer,
+  without printing secrets.
+- `config.py`, `.env.example`, `check_setup.py`, README and the tool write-up
+  updated. Five new tests cover the request shape, missing key, provider
+  refusal, network failure, and a non-JSON error body.
+
+No authentication, database or routing logic changed. Verification and
+password-reset emails already share the single `mailer` extension, so they now
+use Brevo automatically (the app uses one-time links, not OTP codes).
+
+Tests: 166 passing.

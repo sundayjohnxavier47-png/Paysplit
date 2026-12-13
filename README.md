@@ -7,7 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 161 automated tests pass
+- **Status:** all 166 automated tests pass
 - **Money:** test/sandbox only. No real money moves.
 
 ## What is real, and what is sandbox
@@ -127,6 +127,10 @@ SMTP_PASSWORD
 SMTP_FROM
 ZEPTOMAIL_API_TOKEN
 ZEPTOMAIL_API_URL
+BREVO_API_KEY
+BREVO_SENDER_EMAIL
+BREVO_SENDER_NAME
+BREVO_API_URL
 CRON_TOKEN
 PRODUCTION
 SCHEDULER_ENABLED
@@ -160,19 +164,44 @@ Names only; no values belong in this README.
 4. Use the app's KYC page with a clear selfie. The adapter calls Dojah liveness
    and the BVN/NIN selfie-match endpoint.
 
-### ZeptoMail (email)
+### Email
 
-The deployed app uses ZeptoMail's **HTTPS API**, because Render blocks outbound
-SMTP ports (25/465/587). SMTP remains available for local development.
+Production uses **Brevo** (formerly Sendinblue) over its HTTPS API, because
+Render blocks outbound SMTP ports (25/465/587). ZeptoMail's HTTPS API and plain
+SMTP remain available as fallbacks; the app picks the first transport whose
+credentials are set, in this order: Brevo, ZeptoMail, SMTP.
 
-1. In ZeptoMail, open the Mail Agent and copy the **Send Mail Token** (not the
-   SMTP password).
-2. Set `ZEPTOMAIL_API_TOKEN` and `SMTP_FROM` (a sender on the verified domain).
-3. The app picks the API transport automatically whenever
-   `ZEPTOMAIL_API_TOKEN` is set.
-4. For local SMTP instead, set `SMTP_HOST=smtp.zeptomail.com`,
+**Brevo setup**
+
+1. Create a free Brevo account.
+2. Add a sender: **Senders, Domains & IPs → Senders** → add the address you will
+   send from (e.g. `no-reply@talentnation.ai`) and confirm it. If you own the
+   domain, verifying the domain is better than verifying one address.
+3. Create an API key: **SMTP & API → API Keys → Create a new API key**. It
+   starts with `xkeysib-`. Give it transactional-email access only.
+4. Set on the host:
+   - `BREVO_API_KEY` — the key from step 3
+   - `BREVO_SENDER_EMAIL` — the confirmed sender from step 2
+   - `BREVO_SENDER_NAME` — optional, defaults to `PaySplit`
+
+**Testing email**
+
+```bash
+# locally, with the Brevo values in .env
+python scripts/email_check.py you@example.com
+```
+
+The script uses the same mailer the web app uses and never prints the key. On
+the live site, use **Resend verification email** or **Forgot password** and
+check the Brevo **Transactional → Logs** page for the delivery status.
+
+**ZeptoMail / SMTP (fallback)**
+
+1. In ZeptoMail, copy the **Send Mail Token** and set `ZEPTOMAIL_API_TOKEN`
+   plus `SMTP_FROM` (a sender on the verified domain).
+2. For local SMTP instead, set `SMTP_HOST=smtp.zeptomail.com`,
    `SMTP_PORT=587`, `SMTP_USERNAME=emailapikey` and `SMTP_PASSWORD`.
-5. During development, send only to your own test addresses.
+3. During development, send only to your own test addresses.
 
 ## Tests
 
@@ -180,7 +209,7 @@ SMTP ports (25/465/587). SMTP remains available for local development.
 python -m pytest -q
 ```
 
-161 tests cover allocation, ledger balance and immutability, idempotency,
+166 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
 export and reconciliation.

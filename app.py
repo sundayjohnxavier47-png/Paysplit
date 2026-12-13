@@ -25,7 +25,7 @@ import setup as setup_routes
 import webhooks
 from config import Config
 from models import db
-from services.mailer import SmtpMailer, ZeptoMailApiMailer
+from services.mailer import BrevoMailer, SmtpMailer, ZeptoMailApiMailer
 from services.money import naira, plain_naira
 from services.notifications import unread_count
 from services.providers.dojah import DojahVerificationProvider
@@ -63,9 +63,18 @@ def create_app():
         secret_key=app.config["DOJAH_SECRET_KEY"],
         base_url=app.config["DOJAH_BASE_URL"],
     )
-    # Email transport: the HTTPS API when a Send Mail Token is configured,
-    # otherwise SMTP for local development.
-    if app.config["ZEPTOMAIL_API_TOKEN"]:
+    # Email transport, in priority order:
+    #   1. Brevo HTTPS API (preferred; works on Render)
+    #   2. ZeptoMail HTTPS API
+    #   3. SMTP (local development only; Render blocks SMTP ports)
+    if app.config["BREVO_API_KEY"]:
+        app.extensions["mailer"] = BrevoMailer(
+            api_key=app.config["BREVO_API_KEY"],
+            sender=app.config["BREVO_SENDER_EMAIL"],
+            sender_name=app.config["BREVO_SENDER_NAME"],
+            url=app.config["BREVO_API_URL"],
+        )
+    elif app.config["ZEPTOMAIL_API_TOKEN"]:
         app.extensions["mailer"] = ZeptoMailApiMailer(
             token=app.config["ZEPTOMAIL_API_TOKEN"],
             sender=app.config["SMTP_FROM"],

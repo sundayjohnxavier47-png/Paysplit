@@ -72,9 +72,11 @@ Dojah is used for Nigerian BVN/NIN lookup and its liveness/selfie widget. The ad
 
 ## Email
 
-ZeptoMail sends verification, KYC, split and transfer notifications. The sender is on a verified Talent Nation domain, and during development I send only to my own test addresses.
+Transactional email now goes through **Brevo** (formerly Sendinblue) over its HTTPS API. My first deployment attempted SMTP with `smtplib`; the Render log showed a socket `TimeoutError` on port 587, because Render blocks outbound SMTP (25/465/587). Rather than guess at a password problem, I switched to an HTTPS API on port 443.
 
-Email goes through ZeptoMail's **HTTPS API** in production, not SMTP. My first deployment used Python's `smtplib`, but Render blocks outbound SMTP ports (25, 465 and 587), so every send timed out. Rather than assume that was a bad password, I read the Render log, saw the socket timeout, and switched to the HTTPS API — the same provider, port 443, works everywhere. The SMTP code is kept for local development, and the app chooses the transport automatically based on whether a Send Mail Token is configured. Both transports expose the same small interface, so the rest of the app never knows which one is in use.
+Brevo was chosen for the free transactional tier, a single-request JSON API, per-message delivery logs, and no extra SDK — it is one `requests` call with an `api-key` header. The app sends verification links, password-reset links and every notification through one `send(to, subject, body)` interface. Transport selection is automatic: Brevo if `BREVO_API_KEY` is set, then ZeptoMail's HTTPS API, then SMTP for local development. The key is read only from the environment, and errors report the HTTP status and Brevo's short error code, never the key or message body.
+
+Two notes on scope: the app verifies email with one-time links (not OTP codes), so those are the emails wired here — no authentication flow was redesigned. And a `scripts/email_check.py` helper sends one real test message through the same mailer, so delivery can be confirmed end to end.
 
 ## Scheduling
 

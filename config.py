@@ -56,6 +56,15 @@ class Config:
         "ZEPTOMAIL_API_URL", "https://api.zeptomail.com/v1.1/email"
     )
 
+    # Brevo (formerly Sendinblue). When this key is set it takes priority over
+    # ZeptoMail and SMTP, so transactional email runs over HTTPS on Render.
+    BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+    BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", os.environ.get("SMTP_FROM", ""))
+    BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "PaySplit")
+    BREVO_API_URL = os.environ.get(
+        "BREVO_API_URL", "https://api.brevo.com/v3/smtp/email"
+    )
+
     # Secret for the token-protected daily job URL. Empty disables the URL.
     CRON_TOKEN = os.environ.get("CRON_TOKEN", "")
 
