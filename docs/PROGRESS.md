@@ -349,3 +349,17 @@ Built:
 
 Tests: 167 passing, including the full demo journey, duplicate guard and a
 simulated failed transfer.
+
+## Phase 12 — in-app guide and income prompt (done)
+
+Built:
+
+- `/guide` page with the eight setup steps, each linking to the real screen,
+  plus a legend for REAL SANDBOX / DEMO labels.
+- A **Guide** link in the header and a Guide button on the dashboard.
+- If a user has no expected income, the dashboard and the rule form now explain
+  that rules need a salary plan and link straight to Settings, instead of a bare
+  validation error.
+- Four tests cover the guide, login requirement and both prompts.
+
+Tests: 171 passing (targeted suite re-run; no money logic changed).

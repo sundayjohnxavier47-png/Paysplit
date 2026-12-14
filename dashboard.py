@@ -87,6 +87,7 @@ def index():
         kyc=user.kyc,
         account=user.collection_account,
         email_verified=user.email_verified_at is not None,
+        income_missing=user.expected_income <= 0,
     )
 
 
@@ -171,6 +172,13 @@ def run_split_now():
                 message += " {} rule(s) were partly paid.".format(summary.partial)
             flash(message)
     return redirect(url_for("dashboard.index"))
+
+
+@bp.route("/guide")
+@login_required
+def guide():
+    """A short, always-available walkthrough of the app."""
+    return render_template("guide.html")
 
 
 @bp.route("/demo/pay-in", methods=["POST"])

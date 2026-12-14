@@ -30,9 +30,13 @@
           <a href="{{ url_for('dashboard.history') }}" class="{{ 'active' if active == 'dashboard.history' }}">History</a>
           <a href="{{ url_for('setup.wallets') }}" class="{{ 'active' if active and active.startswith('setup.') and 'wallet' in active }}">Destination</a>
           <a href="{{ url_for('setup.new_rule') }}" class="{{ 'active' if active in ('setup.new_rule', 'setup.edit_rule') }}">Split Rules</a>
+          <a href="{{ url_for('dashboard.guide') }}" class="{{ 'active' if active == 'dashboard.guide' }}">Guide</a>
         {% endif %}
         <span class="nav-actions">
           {% if signed_in %}
+            <form class="help-search" method="get" action="{{ url_for('dashboard.guide') }}" role="search">
+              <input type="search" name="q" placeholder="Search help" aria-label="Search the guide">
+            </form>
             <a class="nav-icon" href="{{ url_for('dashboard.notifications') }}"
                aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
               {{ icon("bell") }}
@@ -138,6 +142,18 @@
             event.preventDefault();
           }
         });
+      }
+    })();
+
+    // A number input changes on the scroll wheel while focused, which quietly
+    // turns 600000 into 599999.74 when someone scrolls with the pointer over it.
+    // Block that so money fields only change by typing or the spinner.
+    (function () {
+      var numbers = document.querySelectorAll('input[type="number"]');
+      for (var i = 0; i < numbers.length; i++) {
+        numbers[i].addEventListener('wheel', function (event) {
+          event.preventDefault();
+        }, { passive: false });
       }
     })();
   </script>

@@ -1,0 +1,104 @@
+<div id="tour-backdrop" class="tour-backdrop" hidden></div>
+<div id="tour-panel" class="tour-panel" role="dialog" aria-modal="true"
+     aria-labelledby="tour-title" tabindex="-1" hidden>
+  <h3 id="tour-title"></h3>
+  <p id="tour-text"></p>
+  <div class="tour-actions">
+    <button type="button" class="btn btn-ghost btn-sm" id="tour-skip">Skip tour</button>
+    <span class="tour-progress" id="tour-progress"></span>
+    <span class="row" style="gap:.4rem">
+      <button type="button" class="btn btn-outline btn-sm" id="tour-back">Back</button>
+      <button type="button" class="btn btn-primary btn-sm" id="tour-next">Next</button>
+    </span>
+  </div>
+</div>
+
+<script nonce="{{ csp_nonce }}">
+  // A small, dependency-free guided tour. It highlights real elements on the
+  // dashboard, remembers that it was seen, and can be restarted from any
+  // "Take the tour" button or ?tour=1.
+  (function () {
+    var STEPS = [
+      { sel: '.mode-banner', title: 'Which mode is this?',
+        text: 'The banner tells you whether money and KYC are real sandbox integrations or clearly labelled demo flows. Demo items always say DEMO.' },
+      { sel: '.stats-strip', title: 'Your balances at a glance',
+        text: 'Collection balance, total saved in wallets, how much of your salary is allocated, and the next split date. Click a card to open its screen.' },
+      { sel: '[data-tour="plan"]', title: 'Set your salary plan',
+        text: 'Enter your expected monthly income and the split date (pay day). Rules are checked against this plan.' },
+      { sel: '[data-tour="rules"]', title: 'Your split rules',
+        text: 'Each rule sends a fixed amount or a percentage to one wallet or beneficiary. Lower priority numbers run first. You can pause, edit or delete a rule here.' },
+      { sel: '[data-tour="money"]', title: 'Salary and running the split',
+        text: 'In real mode a confirmed pay-in starts the split automatically. In demo mode use Receive DEMO salary, then Run now and confirm with your password.' },
+      { sel: '[data-tour="guide"]', title: 'Guide and search',
+        text: 'Open the Guide any time for the full walkthrough, and use the Search help box in the header to jump straight to a topic like “salary plan”.' }
+    ];
+
+    var panel = document.getElementById('tour-panel');
+    var backdrop = document.getElementById('tour-backdrop');
+    var title = document.getElementById('tour-title');
+    var text = document.getElementById('tour-text');
+    var progress = document.getElementById('tour-progress');
+    var next = document.getElementById('tour-next');
+    var back = document.getElementById('tour-back');
+    var skip = document.getElementById('tour-skip');
+    var index = 0;
+    var target = null;
+
+    function cleanTarget() {
+      if (target) { target.classList.remove('tour-target'); target = null; }
+    }
+
+    function finish(seen) {
+      cleanTarget();
+      panel.hidden = true;
+      backdrop.hidden = true;
+      if (seen) {
+        try { localStorage.setItem('paysplit_tour_done', '1'); } catch (e) {}
+      }
+    }
+
+    function show(i) {
+      // Skip steps whose element is not on this page.
+      while (i < STEPS.length && !document.querySelector(STEPS[i].sel)) { i++; }
+      if (i >= STEPS.length) { finish(true); return; }
+      index = i;
+      cleanTarget();
+      target = document.querySelector(STEPS[i].sel);
+      target.classList.add('tour-target');
+      try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      title.textContent = STEPS[i].title;
+      text.textContent = STEPS[i].text;
+      progress.textContent = (i + 1) + ' of ' + STEPS.length;
+      back.disabled = i === 0;
+      next.textContent = i === STEPS.length - 1 ? 'Done' : 'Next';
+      panel.hidden = false;
+      backdrop.hidden = false;
+      panel.focus();
+    }
+
+    function start() {
+      index = 0;
+      show(0);
+    }
+
+    next.addEventListener('click', function () { show(index + 1); });
+    back.addEventListener('click', function () { show(Math.max(index - 1, 0)); });
+    skip.addEventListener('click', function () { finish(true); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !panel.hidden) { finish(true); }
+    });
+
+    var restartButtons = document.querySelectorAll('[data-tour-start]');
+    for (var i = 0; i < restartButtons.length; i++) {
+      restartButtons[i].addEventListener('click', function (event) {
+        event.preventDefault();
+        start();
+      });
+    }
+
+    var seen = false;
+    try { seen = localStorage.getItem('paysplit_tour_done') === '1'; } catch (e) {}
+    var forced = new URLSearchParams(window.location.search).get('tour') === '1';
+    if (forced || !seen) { start(); }
+  })();
+</script>

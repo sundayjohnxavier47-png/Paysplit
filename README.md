@@ -7,7 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 167 automated tests pass
+- **Status:** all 171 automated tests pass
 - **Money:** sandbox or clearly labelled demo only. No real money moves.
 
 ## Run modes (real sandbox vs demo)
@@ -221,7 +221,7 @@ password**.
 python -m pytest -q
 ```
 
-167 tests cover allocation, ledger balance and immutability, idempotency,
+171 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
 export, reconciliation and the labelled demo journey.
@@ -289,6 +289,11 @@ These are deliberate cuts for the deadline:
   the product, and the header shows a prompt to verify.
 
 ## Demo walkthrough
+
+There is also an in-app **Guide** page (`/guide`, linked in the header and on the
+dashboard) that walks a user through the same steps. If a user tries to create a
+rule before setting a salary plan, the app shows a "Set your salary plan first"
+prompt with a direct link instead of a bare error.
 
 1. Register, then log in (email verification does not block).
 2. **Identity verification** → BVN `22222222222` + any clear image. In demo mode

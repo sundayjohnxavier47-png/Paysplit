@@ -259,6 +259,7 @@ def new_rule():
         values=values,
         wallets=user.wallets,
         beneficiaries=user.beneficiaries,
+        income_missing=user.expected_income <= 0,
     )
 
 
@@ -289,6 +290,7 @@ def edit_rule(rule_id):
         values=values,
         wallets=user.wallets,
         beneficiaries=user.beneficiaries,
+        income_missing=user.expected_income <= 0,
     )
 
 

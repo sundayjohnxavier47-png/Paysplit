@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}How to use PaySplit{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>How to use PaySplit</h1>
+      <p class="muted">A quick walkthrough. Search it any time — or take the tour.</p>
+    </div>
+    <div class="row">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index', tour=1) }}">{{ icon("sparkle", 15) }} Take the tour</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <form method="get" action="{{ url_for('dashboard.guide') }}" role="search">
+      <div class="searchbar">
+        <span class="icon">{{ icon("search", 17) }}</span>
+        <input id="guide-search" type="search" name="q" placeholder="Search help, e.g. salary plan, KYC, split rules">
+      </div>
+    </form>
+  </div>
+
+  <div id="guide-empty" class="card empty" hidden>
+    <div class="empty-icon">{{ icon("search", 26) }}</div>
+    <p>No guide step matches that. Try “salary plan”, “KYC”, “collection account”, “split”, “history” or “demo”.</p>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="salary plan income expected pay day settings plan baseline">
+    <h2>1. Set your salary plan</h2>
+    <p class="muted small">
+      Rules are checked against your expected monthly income, so set it first.
+      Go to <strong>Settings → Salary plan</strong>, enter your expected income
+      and pay day, then save.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('auth.settings') }}#plan">Open settings</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="kyc identity verify bvn nin selfie liveness dojah demo verified">
+    <h2>2. Verify your identity (KYC)</h2>
+    <p class="muted small">
+      Complete BVN or NIN and a liveness selfie. In demo mode the result is
+      labelled <strong>DEMO verified</strong> and is not a provider result.
+      No money can move until KYC is approved.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.index') }}">Identity verification</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="collection account virtual account bank salary hepaid demo account">
+    <h2>3. Open a collection account</h2>
+    <p class="muted small">
+      This is the dedicated account your salary is paid into. In real mode it is
+      a HePaid virtual account; in demo mode it is clearly labelled DEMO.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('kyc.collection_account') }}">Collection account</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="destination wallet savings beneficiary bank account name enquiry">
+    <h2>4. Choose your destinations</h2>
+    <p class="muted small">
+      Create savings wallets for goals, and add bank beneficiaries. Every
+      beneficiary is name-checked before it is saved.
+    </p>
+    <div class="row">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('setup.wallets') }}">Savings wallets</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('setup.beneficiaries') }}">Beneficiaries</a>
+    </div>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="rule split fixed amount percentage percent priority order allocate">
+    <h2>5. Add split rules</h2>
+    <p class="muted small">
+      A rule says where a slice of your salary goes. Choose a fixed amount or a
+      percentage, and give it a priority: lower numbers run first. Each
+      destination can have exactly one rule, and the rules cannot add up to more
+      than your expected income.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('setup.new_rule') }}">Create a rule</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="salary receive pay in payin demo salary credit money collection">
+    <h2>6. Receive salary</h2>
+    <p class="muted small">
+      In real mode a confirmed HePaid pay-in into your collection account starts
+      the split automatically. In demo mode use <strong>Receive DEMO salary</strong>
+      on the dashboard — no real money moves.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">Go to dashboard</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="run split now password automatic pay day execute transfer">
+    <h2>7. Run the split</h2>
+    <p class="muted small">
+      Pay day runs it automatically, or press <strong>Run now</strong> and confirm
+      with your password. It is safe to press twice: one run per month and one
+      payment per rule per month, so nobody is paid twice.
+    </p>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="history receipt statement csv ledger transactions detail balance">
+    <h2>8. Check the record</h2>
+    <p class="muted small">
+      History shows every movement with a status. Open a payment for its ledger
+      entries, a receipt, or download a CSV statement.
+    </p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.history') }}">Open history</a>
+  </div>
+
+  <div class="card" data-guide-step
+       data-keywords="demo real sandbox labels mode indicator simulated money">
+    <h2>Reading the labels</h2>
+    <ul class="muted small" style="padding-left:1.1rem">
+      <li><strong>REAL SANDBOX MODE</strong> — HePaid test payments and/or Dojah sandbox KYC.</li>
+      <li><strong>DEMO MODE</strong> — some money flows are simulated.</li>
+      <li><strong>DEMO</strong> — this salary, transfer or account is simulated. No real money moved.</li>
+      <li><strong>DEMO verified</strong> — a simulated identity check, not a provider result.</li>
+    </ul>
+  </div>
+
+  <script nonce="{{ csp_nonce }}">
+    // Filters the guide as you type. Also honours ?q=, so the header search
+    // can send anyone straight here with their words filled in.
+    (function () {
+      var input = document.getElementById('guide-search');
+      var cards = document.querySelectorAll('[data-guide-step]');
+      var empty = document.getElementById('guide-empty');
+
+      function apply(query) {
+        var q = (query || '').trim().toLowerCase();
+        var shown = 0;
+        for (var i = 0; i < cards.length; i++) {
+          var card = cards[i];
+          var hay = (card.getAttribute('data-keywords') + ' ' + card.textContent).toLowerCase();
+          var match = !q || hay.indexOf(q) !== -1;
+          card.hidden = !match;
+          if (match) { shown++; }
+        }
+        empty.hidden = shown > 0;
+      }
+
+      var initial = new URLSearchParams(window.location.search).get('q') || '';
+      input.value = initial;
+      apply(initial);
+      input.addEventListener('input', function () { apply(input.value); });
+    })();
+  </script>
+{% endblock %}

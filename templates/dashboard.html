@@ -19,6 +19,8 @@
         <p class="muted small">{{ cycle }} cycle · next run {{ next_pay_day.strftime("%d %b %Y") }}</p>
       </div>
       <div class="hero-actions">
+        <a class="btn btn-outline btn-sm" data-tour="guide" href="{{ url_for('dashboard.guide') }}">{{ icon("sparkle", 15) }} Guide</a>
+        <button type="button" class="btn btn-outline btn-sm" data-tour-start>{{ icon("eye", 15) }} Tour</button>
         <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.statement_csv') }}">{{ icon("download", 15) }} Export</a>
         <a class="btn btn-primary btn-sm" href="{{ url_for('setup.new_rule') }}">{{ icon("plus", 15) }} Create Rule</a>
       </div>
@@ -63,7 +65,7 @@
     <div class="stat-card">
       <div class="stat-top">
         <span>Next split run</span>
-        <a href="{{ url_for('dashboard.history') }}">History</a>
+        <a href="{{ url_for('auth.settings') }}#plan">Edit date</a>
       </div>
       <div class="stat-value">{{ next_pay_day.strftime("%b %d, %Y") }}</div>
       <div class="stat-sub">
@@ -72,12 +74,30 @@
     </div>
   </div>
 
+  {% if income_missing %}
+    <div class="card" data-tour="plan" style="border-color: var(--warn)">
+      <div class="section-title">
+        <h2>Set your salary plan first</h2>
+        <span class="badge badge-pending">Needed for rules</span>
+      </div>
+      <p class="muted small">
+        Add your expected monthly income and pay day. Rules use this to show each
+        amount and to stop you allocating more than you earn. It is only a plan —
+        your real salary still arrives through the collection account.
+      </p>
+      <div class="row">
+        <a class="btn btn-primary" href="{{ url_for('auth.settings') }}">Set expected income</a>
+        <a class="btn btn-outline" href="{{ url_for('dashboard.guide') }}">How it works</a>
+      </div>
+    </div>
+  {% endif %}
+
   {% if not can_disburse %}
     {% set kyc_done = kyc and kyc.status == "approved" %}
     {% set account_done = account and account.status == "active" %}
     {% set rules_done = rules | length > 0 %}
     {% set setup_done = [email_verified, kyc_done, account_done, rules_done] | select | list | length %}
-    <div class="card">
+    <div class="card" data-tour="plan">
       <div class="section-title">
         <h2>Complete account setup</h2>
         <span class="badge badge-info">{{ setup_done * 25 }}%</span>
@@ -194,7 +214,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" data-tour="rules">
     <div class="section-title">
       <h2>Your split rules</h2>
       <div class="row">
@@ -284,7 +304,7 @@
   </div>
 
   {% if payments_mode == "demo" %}
-    <div class="card">
+    <div class="card" data-tour="money">
       <div class="section-title">
         <h2>Simulate salary pay-in</h2>
         <span class="badge badge-pending">DEMO</span>
@@ -310,7 +330,7 @@
     </div>
   {% endif %}
 
-  <div class="card">
+  <div class="card" data-tour="money">
     <div class="section-title">
       <h2>Run the split now</h2>
       <span class="badge badge-info">{{ cycle }}</span>
@@ -341,9 +361,15 @@
         <button type="submit" class="btn btn-primary">Run now</button>
       </form>
       <p class="hint">It is safe to press twice: one run per month, one payment per rule.</p>
+      <p class="hint">
+        Split date: day {{ user.pay_day }} of each month ·
+        <a href="{{ url_for('auth.settings') }}#plan">change it</a>.
+      </p>
     {% else %}
       <p class="muted small">Complete identity verification and open a collection account to enable this.</p>
       <a class="btn btn-primary" href="{{ url_for('kyc.index') }}">Continue verification</a>
     {% endif %}
   </div>
 {% endblock %}
+
+{% block scripts %}{% include "_tour.html" %}{% endblock %}

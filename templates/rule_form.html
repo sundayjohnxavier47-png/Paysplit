@@ -10,7 +10,22 @@
     <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard.index') }}">{{ icon("arrow-left", 15) }} Dashboard</a>
   </div>
 
-  {% if not wallets and not beneficiaries %}
+  {% if income_missing %}
+    <div class="card form-card" style="border-color: var(--warn)">
+      <div class="section-title">
+        <h2>Set your salary plan first</h2>
+        <span class="badge badge-pending">Needed for rules</span>
+      </div>
+      <p class="muted">
+        Rules are checked against your expected monthly income. Add it in
+        settings, then come back to create your rule.
+      </p>
+      <div class="row">
+        <a class="btn btn-primary" href="{{ url_for('auth.settings') }}">Set expected income</a>
+        <a class="btn btn-outline" href="{{ url_for('dashboard.guide') }}">How it works</a>
+      </div>
+    </div>
+  {% elif not wallets and not beneficiaries %}
     <div class="card empty">
       <div class="empty-icon">{{ icon("sliders", 26) }}</div>
       <h2>Create a destination first</h2>
