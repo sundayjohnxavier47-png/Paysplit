@@ -7,9 +7,10 @@ a simulated failed transfer.
 
 import io
 
-from models import CollectionAccount, Disbursement, KycRecord, PayIn
+from models import CollectionAccount, Disbursement, KycRecord, PayIn, SplitRun, db
 from services import ledger
 from services.providers.demo import DemoPaymentProvider, DemoVerificationProvider
+from services.splitting import current_cycle
 
 
 def login(client, user, password="longenough1"):
@@ -149,3 +150,123 @@ def test_demo_pay_in_is_unavailable_in_real_mode(client, app, ready_user):
     app.config["PAYMENTS_MODE"] = "real"
 
     assert client.post("/demo/pay-in", data={"amount": "1000"}).status_code == 404
+
+
+def test_split_with_no_active_rules_is_refused_and_does_not_lock_the_cycle(
+    client, app, ready_user, make_wallet, make_rule, fake_provider
+):
+    user = ready_user()
+    login(client, user)
+    ledger.record_pay_in(user.id, "va_tx_1", 10_000_000, "Salary")
+    db.session.commit()
+
+    refused = client.post(
+        "/split", data={"password": "longenough1"}, follow_redirects=True
+    )
+    assert b"Add at least one active split rule" in refused.data
+    # No run was created, so the real split is still possible.
+    assert SplitRun.query.filter_by(user_id=user.id).count() == 0
+
+    wallet = make_wallet(user)
+    make_rule(user, wallet=wallet, value=2_000_000)
+
+    ran = client.post("/split", data={"password": "longenough1"}, follow_redirects=True)
+    assert b"Split for" in ran.data
+    assert Disbursement.query.count() == 1
+    assert ledger.wallet_balance(wallet) == 2_000_000
+
+
+def test_a_paused_rule_does_not_create_a_blocking_run(
+    client, app, ready_user, make_wallet, make_rule, fake_provider
+):
+    user = ready_user()
+    wallet = make_wallet(user)
+    make_rule(user, wallet=wallet, value=2_000_000, active=False)
+    login(client, user)
+    ledger.record_pay_in(user.id, "va_tx_1", 10_000_000, "Salary")
+    db.session.commit()
+
+    response = client.post(
+        "/split", data={"password": "longenough1"}, follow_redirects=True
+    )
+
+    assert b"Add at least one active split rule" in response.data
+    assert SplitRun.query.filter_by(user_id=user.id).count() == 0
+
+
+def test_an_empty_completed_run_is_reopened_instead_of_blocking(
+    client, app, ready_user, make_wallet, make_rule, fake_provider
+):
+    user = ready_user()
+    wallet = make_wallet(user)
+    make_rule(user, wallet=wallet, value=2_000_000)
+    login(client, user)
+    ledger.record_pay_in(user.id, "va_tx_1", 10_000_000, "Salary")
+
+    # Simulate the bug: a completed run with no payments, created before rules
+    # existed.
+    db.session.add(
+        SplitRun(
+            user_id=user.id,
+            cycle=current_cycle(),
+            trigger="manual",
+            base_amount=0,
+            status="completed",
+        )
+    )
+    db.session.commit()
+
+    response = client.post(
+        "/split", data={"password": "longenough1"}, follow_redirects=True
+    )
+
+    assert b"Split for" in response.data
+    assert Disbursement.query.count() == 1
+    assert ledger.wallet_balance(wallet) == 2_000_000
+    assert SplitRun.query.filter_by(user_id=user.id).count() == 1
+
+
+def test_a_completed_run_of_only_skipped_payments_is_reopened(
+    client, app, ready_user, make_wallet, make_rule, fake_provider
+):
+    user = ready_user()
+    wallet = make_wallet(user)
+    rule = make_rule(user, wallet=wallet, value=2_000_000)
+    login(client, user)
+    ledger.record_pay_in(user.id, "va_tx_1", 10_000_000, "Salary")
+
+    run = SplitRun(
+        user_id=user.id,
+        cycle=current_cycle(),
+        trigger="manual",
+        base_amount=0,
+        status="completed",
+    )
+    db.session.add(run)
+    db.session.flush()
+    db.session.add(
+        Disbursement(
+            user_id=user.id,
+            split_run_id=run.id,
+            rule_id=rule.id,
+            cycle=current_cycle(),
+            destination_type="wallet",
+            wallet_id=wallet.id,
+            destination_name=wallet.name,
+            desired_amount=2_000_000,
+            amount=0,
+            status="skipped",
+            outcome="skipped",
+            idempotency_key="skipped_row_1",
+        )
+    )
+    db.session.commit()
+
+    response = client.post(
+        "/split", data={"password": "longenough1"}, follow_redirects=True
+    )
+
+    assert b"Split for" in response.data
+    assert ledger.wallet_balance(wallet) == 2_000_000
+    assert Disbursement.query.filter_by(user_id=user.id).count() == 1
+    assert Disbursement.query.one().status == "success"

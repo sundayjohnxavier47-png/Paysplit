@@ -530,6 +530,8 @@ input:disabled { opacity: .65; cursor: not-allowed; }
 .type-tile:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
 .type-tile:has(input:checked) .tile-icon { background: #fff; }
 .type-tile:has(input:focus-visible) { box-shadow: 0 0 0 4px var(--primary-ring); }
+.type-tile.disabled, .type-tile:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.type-tile.disabled .tile-icon { background: var(--surface-2); }
 
 /* segmented radio control (fixed / percent) */
 .seg-radio { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 2px; }

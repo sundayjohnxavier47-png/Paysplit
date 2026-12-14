@@ -52,7 +52,7 @@ This document lists the tools, sandboxes, platforms, languages and frameworks us
 Three data choices matter for a money app:
 - **Money is stored as integers in kobo**, never as decimals or floats, to avoid rounding errors. (BigInteger columns are used so large amounts do not overflow PostgreSQL's normal integer.)
 - **Double-entry ledger.** Every movement is a debit in one account and an equal credit in another. The database refuses an unbalanced transaction, and entries are append-only. Balances are calculated from entries, never stored and changed by hand.
-- **Unique constraints** on (user, rule, month) and on (user, month) make it impossible for the database to record the same rule or the same month twice. A unique provider event id makes webhook retries safe.
+- **Unique constraints** on (user, rule, month) and on (user, month) make it impossible for the database to record the same rule or the same month twice. A unique provider event id makes webhook retries safe. A completed run that moved nothing is reopened, so an empty or all-skipped run cannot consume the month.
 
 ## Payments sandbox: HePaid test mode
 

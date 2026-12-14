@@ -56,6 +56,14 @@ def execute_split(
             "Identity verification and an active collection account are required."
         )
 
+    # A run with nothing to do must not consume the month. This used to create
+    # an empty "completed" run, which then blocked the real split.
+    active_rules = [rule for rule in user.rules if rule.active]
+    if not active_rules:
+        raise SplitNotAllowed(
+            "Add at least one active split rule before running the split."
+        )
+
     cycle = cycle or current_cycle()
     available = ledger.collection_balance(user.id)
     base = available if base_amount is None else base_amount
@@ -66,7 +74,18 @@ def execute_split(
         db.session.commit()
 
     if run.status == "completed":
-        return _summary(run, already_ran=True)
+        previous = Disbursement.query.filter_by(split_run_id=run.id).all()
+        moved = [item for item in previous if item.status != "skipped"]
+        if moved:
+            return _summary(run, already_ran=True)
+        # Nothing actually moved: the run was empty, or every rule was skipped
+        # for lack of money. Reopen it so the month is not wrongly consumed.
+        # Skipped rows have no ledger postings, so they can be rebuilt safely.
+        for item in previous:
+            db.session.delete(item)
+        run.status = "running"
+        run.completed_at = None
+        db.session.commit()
 
     existing = {
         item.rule_id: item
@@ -77,9 +96,7 @@ def execute_split(
     # transfers are never retried because their outcome is unknown.
     candidates = []
     overrides = {}
-    for rule in user.rules:
-        if not rule.active:
-            continue
+    for rule in active_rules:
         item = existing.get(rule.id)
         if item is None:
             candidates.append(rule)

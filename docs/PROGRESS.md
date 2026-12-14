@@ -363,3 +363,24 @@ Built:
 - Four tests cover the guide, login requirement and both prompts.
 
 Tests: 171 passing (targeted suite re-run; no money logic changed).
+
+## Phase 13 — empty runs no longer lock the month (done)
+
+Built:
+
+- `execute_split` refuses to run when there are no active rules, so a no-op run
+  is never created.
+- A completed run whose payments all have status `skipped` (nothing moved) is
+  reopened: its skipped rows are deleted (they have no ledger postings) and the
+  run continues. An empty completed run is handled the same way.
+- The scheduler skips users with no active rules.
+- Tests: refused no-rule run, paused rule, empty completed run, and an
+  all-skipped completed run.
+
+Tests: 176 passing (targeted suite re-run; ledger logic unchanged).
+
+### Key design decision in plain English
+
+A month should only be "used up" when money actually moved. If a run produced
+no successful, failed or pending payment, the user must be able to try again
+once they add rules or receive salary.

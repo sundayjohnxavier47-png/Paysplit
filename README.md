@@ -7,7 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
-- **Status:** all 171 automated tests pass
+- **Status:** all 176 automated tests pass
 - **Money:** sandbox or clearly labelled demo only. No real money moves.
 
 ## Run modes (real sandbox vs demo)
@@ -98,6 +98,9 @@ touching the money logic.
 - Percentages round down to whole kobo; the remainder stays in the collection
   account.
 - One split run per user per month, one payment per rule per month.
+- A run with no active rules is refused instead of creating an empty run. A
+  completed run that moved nothing (empty, or every rule skipped for lack of
+  money) is reopened, so a no-op can never lock the month.
 - A payment row is saved as `pending` before any provider call.
 - A clear provider refusal is retried with a new attempt reference. An unknown
   outcome is never auto-retried; a webhook or the reconciliation check resolves
@@ -221,7 +224,7 @@ password**.
 python -m pytest -q
 ```
 
-171 tests cover allocation, ledger balance and immutability, idempotency,
+176 tests cover allocation, ledger balance and immutability, idempotency,
 no-double-payment, webhook signatures and duplicates, KYC gating, access
 control, email verification, password reset, notifications, filters, CSV,
 export, reconciliation and the labelled demo journey.

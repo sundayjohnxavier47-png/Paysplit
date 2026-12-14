@@ -31,6 +31,8 @@ def run_due_splits():
     for user in User.query.all():
         if not user.rules:
             continue
+        if not any(rule.active for rule in user.rules):
+            continue
         if not can_disburse(user):
             continue
         balance = ledger.collection_balance(user.id)

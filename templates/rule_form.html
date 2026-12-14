@@ -39,34 +39,56 @@
     {% set selected_destination = values.get('destination', '') %}
     {% set is_active = values.get('active') in [true, 'on', '1', 'true', 'yes'] %}
     {% set is_percent = values.get('split_type') == 'percent' %}
+    {% set has_wallets = wallets | length > 0 %}
+    {% set has_beneficiaries = beneficiaries | length > 0 %}
 
     <div class="card form-card">
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+        {% if not has_beneficiaries %}
+          <div class="flash" role="status">
+            <strong>No bank beneficiaries yet.</strong>
+            <a href="{{ url_for('setup.beneficiaries') }}">Add a beneficiary</a>
+            first: you enter the bank and account number, and the account name
+            is verified before it can be used in a rule.
+          </div>
+        {% endif %}
+        {% if not has_wallets %}
+          <div class="flash" role="status">
+            <strong>No savings wallets yet.</strong>
+            <a href="{{ url_for('setup.wallets') }}">Create a wallet</a>
+            first to send part of your salary to savings.
+          </div>
+        {% endif %}
+
         <div class="field">
           <label for="destination">Destination type *</label>
           <div class="type-tiles">
-            <label class="type-tile">
-              <input type="radio" name="_kind" value="wallet" {{ 'checked' if selected_destination.startswith('wallet:') or not selected_destination }}>
+            <label class="type-tile {{ 'disabled' if not has_wallets }}">
+              <input type="radio" name="_kind" value="wallet"
+                     {{ 'checked' if selected_destination.startswith('wallet:') or (not selected_destination and has_wallets) }}
+                     {{ 'disabled' if not has_wallets }}>
               <span class="tile-icon">{{ icon("wallet", 17) }}</span>
               <span>
                 <strong>Move to wallet</strong>
-                <span>Internal budget, savings account.</span>
+                <span>{{ "Internal budget, savings account." if has_wallets else "Add a wallet first." }}</span>
               </span>
             </label>
-            <label class="type-tile">
-              <input type="radio" name="_kind" value="beneficiary" {{ 'checked' if selected_destination.startswith('beneficiary:') }}>
+            <label class="type-tile {{ 'disabled' if not has_beneficiaries }}">
+              <input type="radio" name="_kind" value="beneficiary"
+                     {{ 'checked' if selected_destination.startswith('beneficiary:') or (not selected_destination and not has_wallets and has_beneficiaries) }}
+                     {{ 'disabled' if not has_beneficiaries }}>
               <span class="tile-icon">{{ icon("bank", 17) }}</span>
               <span>
                 <strong>Send to beneficiary</strong>
-                <span>External bank payout.</span>
+                <span>{{ "External bank payout." if has_beneficiaries else "Add a beneficiary first." }}</span>
               </span>
             </label>
           </div>
           <select id="destination" name="destination" required>
             <option value="">Choose a destination</option>
-            {% if wallets %}
+            {% if has_wallets %}
               <optgroup label="Savings wallets">
                 {% for wallet in wallets %}
                   {% set value = 'wallet:' ~ wallet.id %}
@@ -76,18 +98,22 @@
                 {% endfor %}
               </optgroup>
             {% endif %}
-            {% if beneficiaries %}
+            {% if has_beneficiaries %}
               <optgroup label="Bank beneficiaries">
                 {% for beneficiary in beneficiaries %}
                   {% set value = 'beneficiary:' ~ beneficiary.id %}
                   <option value="{{ value }}" {{ 'selected' if selected_destination == value }}>
-                    {{ beneficiary.name }} · {{ beneficiary.bank_name or beneficiary.bank_code }} · ••••{{ beneficiary.account_number[-4:] }}
+                    {{ beneficiary.name }} · {{ beneficiary.bank_name or beneficiary.bank_code }} · {{ beneficiary.account_number }} · {{ beneficiary.account_name }}
                   </option>
                 {% endfor %}
               </optgroup>
             {% endif %}
           </select>
-          <div class="hint">A wallet or beneficiary can only be used by one rule.</div>
+          <div class="hint">
+            A wallet or beneficiary can only be used by one rule. Beneficiaries are
+            added on the <a href="{{ url_for('setup.beneficiaries') }}">Destination page</a>,
+            where the account name is verified.
+          </div>
         </div>
 
         <div class="field">
