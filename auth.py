@@ -62,7 +62,18 @@ def login_required(view):
 def _rate_limited(action, limit, window_seconds):
     key = "{}:{}".format(action, request.remote_addr or "unknown")
     if not current_app.extensions["rate_limiter"].allow(key, limit, window_seconds):
-        flash("Too many attempts. Please wait a few minutes and try again.")
+        if action == "login":
+            flash(
+                "Too many attempts from this network. Wait 5 minutes and try "
+                "again. Signing up and other pages still work."
+            )
+        elif action == "register":
+            flash(
+                "Too many sign-ups from this network in the last hour. Wait a "
+                "few minutes and try again."
+            )
+        else:
+            flash("Too many attempts. Please wait a few minutes and try again.")
         return True
     return False
 

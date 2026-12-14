@@ -16,6 +16,7 @@ from flask import (
     url_for,
 )
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from sqlalchemy import text
 
 import auth
@@ -56,6 +57,11 @@ def create_app():
     """The app factory: builds and returns a fully configured Flask app."""
     app = Flask(__name__)
     app.config.from_object(Config)
+
+    # Render (and most hosts) put a proxy in front of the app. Without this,
+    # every visitor looks like the same internal address, so one person's failed
+    # logins could rate-limit everyone. ProxyFix uses the forwarding headers.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     # A form stays valid for as long as the login session does.
     app.config["WTF_CSRF_TIME_LIMIT"] = None
 

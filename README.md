@@ -7,6 +7,7 @@ immutable double-entry ledger.
 
 - **Live app:** https://paysplit-afaj.onrender.com
 - **Repository:** https://github.com/sundayjohnxavier47-png/Paysplit
+- **Tool-choice writeup:** [TOOL_CHOICES.md](TOOL_CHOICES.md) — the tools, sandboxes, platforms and languages used, and why each was chosen.
 - **Status:** all 176 automated tests pass
 - **Money:** sandbox or clearly labelled demo only. No real money moves.
 
