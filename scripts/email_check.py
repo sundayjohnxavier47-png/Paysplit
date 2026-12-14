@@ -30,7 +30,7 @@ def main():
     transport = mailer.__class__.__name__
 
     print("Transport: " + transport)
-    print("Sender:    " + (Config.BREVO_SENDER_EMAIL or Config.SMTP_FROM or "(not set)"))
+    print("Sender:    " + (Config.SMTP_FROM or "(not set)"))
     print("Recipient: " + to)
 
     try:
